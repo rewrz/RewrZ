@@ -282,7 +282,10 @@
 }
 
 .micro-media-single {
-    display: block;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
     padding: 0;
     overflow: hidden;
@@ -292,13 +295,42 @@
     cursor: zoom-in;
 }
 
+/* 普通单图：按原比例完整展示，最多 32rem 高，不再强裁成固定 16:10 横条 */
 .micro-media-single img {
     display: block;
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    object-fit: cover;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 32rem;
+    margin: 0 auto;
+    object-fit: contain;
     border-radius: 0.85rem;
     transition: transform 0.45s ease;
+}
+
+/* 超长图（长截图）：裁切顶部做预览并标注「长图」，点开进灯箱可按宽度铺满、纵向滚动看全图 */
+.micro-media-single[data-long-image="1"] img {
+    width: 100%;
+    max-height: none;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    object-position: top center;
+}
+
+.micro-media-single[data-long-image="1"]::after {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    z-index: 2;
+    content: "长图";
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-text) 58%, transparent);
+    color: var(--color-card-bg);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    pointer-events: none;
 }
 
 .micro-media-single:hover img {

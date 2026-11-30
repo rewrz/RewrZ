@@ -2599,15 +2599,22 @@ body.site-shell[data-current-theme="galaxy"] .poetry-section .poetry-format-badg
     opacity: 0.9;
 }
 
-/* 单图：完整幅面，不做裁切式的九宫格 */
+/* 单图：按原图比例完整展示。
+   旧实现固定 16:10 + object-fit: cover，长图会被裁成一截「固定大小」的横条；
+   这里改为跟随图片自身比例，长图纵向完整铺开，点击后仍可进灯箱滚动查看。 */
 .micro-detail-gallery[data-count="1"] .micro-detail-gallery-item {
     grid-column: span 6;
-    aspect-ratio: 16 / 10;
-    max-height: 30rem;
+    aspect-ratio: auto;
+    max-height: none;
+    background: transparent;
 }
 
 .micro-detail-gallery[data-count="1"] .micro-detail-gallery-item img {
-    object-fit: cover;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    aspect-ratio: auto;
+    object-fit: contain;
 }
 
 .micro-detail-gallery[data-count="2"] .micro-detail-gallery-item {

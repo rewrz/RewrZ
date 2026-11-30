@@ -4,6 +4,27 @@
  * Version 2.0 - 增强版
  */
 
+// 灯箱样式：普通图片整体缩放进视口，竖长图（长截图）按宽度铺满并在弹层内纵向滚动。
+// 集中注入一次，避免把尺寸规则散成大量内联样式。
+const LIGHTBOX_STYLE_ID = 'rewrz-lightbox-style';
+const LIGHTBOX_STYLE_TEXT = [
+    '[data-lightbox-modal] .rwlb-stage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;width:100%;max-width:72rem;max-height:100%;pointer-events:none;}',
+    '[data-lightbox-modal] .rwlb-scroll{display:flex;justify-content:center;width:100%;max-height:84vh;overflow:hidden;border-radius:.75rem;}',
+    '[data-lightbox-modal] .rwlb-scroll.is-scroll{display:block;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}',
+    '[data-lightbox-modal] .rwlb-image{display:block;max-width:100%;max-height:84vh;width:auto;height:auto;margin:0 auto;border-radius:.75rem;pointer-events:auto;}',
+    '[data-lightbox-modal] .rwlb-scroll.is-scroll .rwlb-image{width:100%;max-height:none;border-radius:0;}',
+    '[data-lightbox-modal] .rwlb-caption{margin-top:.75rem;text-align:center;font-size:.875rem;line-height:1.6;color:rgba(255,255,255,.84);}',
+    '[data-lightbox-modal] .rwlb-counter{margin-top:.25rem;text-align:center;font-size:.75rem;color:rgba(255,255,255,.62);}',
+].join('');
+
+function ensureLightboxStyles() {
+    if (document.getElementById(LIGHTBOX_STYLE_ID)) return;
+    const styleEl = document.createElement('style');
+    styleEl.id = LIGHTBOX_STYLE_ID;
+    styleEl.textContent = LIGHTBOX_STYLE_TEXT;
+    document.head.appendChild(styleEl);
+}
+
 class MultiFormatInteractions {
     constructor() {
         this.reactionSummaryCache = new Map();
@@ -32,6 +53,7 @@ class MultiFormatInteractions {
         this.runInitStep('诗词功能', () => this.initPoetryFeatures());
         this.runInitStep('画廊增强', () => this.initGalleryFeatures());
         this.runInitStep('视频增强', () => this.initVideoFeatures());
+        this.runInitStep('单图长图标记', () => this.initSingleImageLongHints());
         this.runInitStep('灯箱', () => this.initLightboxFromDataset());
         this.runInitStep('微博详情动作', () => this.initMicroDetailActions());
         this.runInitStep('诗词自动滚动', () => this.initPoetryAutoScroll());
@@ -1378,9 +1400,43 @@ class MultiFormatInteractions {
         }
     }
 
+    initSingleImageLongHints() {
+        // 单图卡片按 X / 微博的处理方式区分「普通图」与「超长图」：
+        // 普通图按原比例完整展示（不再强裁成 16:10），超长截图裁切预览并打「长图」标记，
+        // 点击后仍进灯箱按宽度铺满、纵向滚动查看完整内容
+        if (this.singleImageHintBound) return;
+        this.singleImageHintBound = true;
+
+        const markLongImage = (img) => {
+            const naturalWidth = img.naturalWidth || 0;
+            const naturalHeight = img.naturalHeight || 0;
+            if (!naturalWidth || !naturalHeight) return;
+            const host = img.closest('.micro-media-single');
+            if (!host) return;
+            // NSFW 卡片有自己的遮罩角标，不叠加长图标记
+            if (img.closest('[data-content-rating="nsfw"]')) return;
+            host.dataset.longImage = naturalHeight / naturalWidth >= 2.2 ? '1' : '0';
+        };
+
+        // load 事件不冒泡，用捕获阶段统一接管，懒加载与动态插入的图片也能覆盖
+        document.addEventListener('load', (event) => {
+            const target = event.target;
+            if (!(target instanceof HTMLImageElement)) return;
+            if (!target.matches('.micro-media-single img')) return;
+            markLongImage(target);
+        }, true);
+
+        document.querySelectorAll('.micro-media-single img').forEach((img) => {
+            if (img.complete && img.naturalWidth) {
+                markLongImage(img);
+            }
+        });
+    }
+
     initLightboxFromDataset(root = document) {
         const lightboxButtons = Array.from(document.querySelectorAll('[data-lightbox-image]'));
         if (!lightboxButtons.length) return;
+        ensureLightboxStyles();
 
         // 先按组收集再按 position 排序压缩成连续数组：
         // 直接用 position 当下标会留下稀疏空洞，翻页走到空洞处就卡住，
@@ -1432,17 +1488,43 @@ class MultiFormatInteractions {
             document.body.classList.remove('overflow-hidden');
         };
 
+        // 依据图片真实比例决定呈现方式：
+        // 普通图整体缩放进视口（不拉伸、不留固定黑框），竖长图按宽度铺满、弹层内纵向滚动
+        const applyLightboxImageFit = (state) => {
+            const image = state.imageEl;
+            const scrollEl = state.scrollEl;
+            if (!image || !scrollEl) return;
+            scrollEl.classList.remove('is-scroll');
+            scrollEl.scrollTop = 0;
+            const naturalWidth = image.naturalWidth || 0;
+            const naturalHeight = image.naturalHeight || 0;
+            if (!naturalWidth || !naturalHeight) return;
+            if (naturalHeight / naturalWidth >= 2.2) {
+                scrollEl.classList.add('is-scroll');
+            }
+        };
+
         const renderLightboxState = (state) => {
             const groups = lightboxGroups.get(state.group) || [];
             const current = groups[state.index];
             if (!current || !current.src) return;
 
+            // 切图先回到默认呈现，避免上一张的长图滚动模式带到下一张
+            if (state.scrollEl) {
+                state.scrollEl.classList.remove('is-scroll');
+                state.scrollEl.scrollTop = 0;
+            }
+            state.pendingSrc = current.src;
             state.imageEl.src = current.src;
             state.imageEl.alt = current.title || '';
             state.titleEl.textContent = current.title || '';
             state.counterEl.textContent = `${state.index + 1} / ${groups.length}`;
             state.prevEl.style.visibility = groups.length > 1 ? 'visible' : 'hidden';
             state.nextEl.style.visibility = groups.length > 1 ? 'visible' : 'hidden';
+            // 命中缓存时 load 不会再触发，这里补一次尺寸判定
+            if (state.imageEl.complete) {
+                applyLightboxImageFit(state);
+            }
         };
 
         const openLightbox = (group, index) => {
@@ -1472,10 +1554,12 @@ class MultiFormatInteractions {
             modal.innerHTML = `
                 <button type="button" data-close-lightbox aria-label="关闭大图" style="position:absolute;z-index:3;top:1rem;right:1.5rem;border:none;background:transparent;color:#fff;font-size:2.25rem;line-height:1;cursor:pointer;">&times;</button>
                 <button type="button" data-lightbox-prev aria-label="上一张" style="position:absolute;z-index:3;left:0.75rem;top:50%;transform:translateY(-50%);border:none;border-radius:0.75rem;background:rgba(0,0,0,0.45);color:#fff;font-size:1.875rem;padding:0.5rem 0.85rem;cursor:pointer;"><i class="fas fa-chevron-left"></i></button>
-                <div data-lightbox-stage style="position:relative;z-index:1;width:100%;max-width:72rem;pointer-events:none;">
-                    <img data-lightbox-img draggable="false" style="display:block;width:100%;max-height:84vh;object-fit:contain;border-radius:0.75rem;pointer-events:auto;" />
-                    <div data-lightbox-title style="margin-top:0.75rem;text-align:center;font-size:0.875rem;color:rgba(255,255,255,0.82);"></div>
-                    <div data-lightbox-counter style="margin-top:0.25rem;text-align:center;font-size:0.75rem;color:rgba(255,255,255,0.62);"></div>
+                <div class="rwlb-stage" data-lightbox-stage>
+                    <div class="rwlb-scroll" data-lightbox-scroll>
+                        <img class="rwlb-image" data-lightbox-img draggable="false" alt="" />
+                    </div>
+                    <div class="rwlb-caption" data-lightbox-title></div>
+                    <div class="rwlb-counter" data-lightbox-counter></div>
                 </div>
                 <button type="button" data-lightbox-next aria-label="下一张" style="position:absolute;z-index:3;right:0.75rem;top:50%;transform:translateY(-50%);border:none;border-radius:0.75rem;background:rgba(0,0,0,0.45);color:#fff;font-size:1.875rem;padding:0.5rem 0.85rem;cursor:pointer;"><i class="fas fa-chevron-right"></i></button>
             `;
@@ -1487,12 +1571,19 @@ class MultiFormatInteractions {
                 group,
                 index: normalizedIndex,
                 imageEl: modal.querySelector('[data-lightbox-img]'),
+                scrollEl: modal.querySelector('[data-lightbox-scroll]'),
                 titleEl: modal.querySelector('[data-lightbox-title]'),
                 counterEl: modal.querySelector('[data-lightbox-counter]'),
                 prevEl: modal.querySelector('[data-lightbox-prev]'),
                 nextEl: modal.querySelector('[data-lightbox-next]'),
                 onKeydown: null,
+                pendingSrc: '',
             };
+            state.imageEl.addEventListener('load', () => {
+                // 只有当前这张图加载完成才判定尺寸，避免快速连点菜单时用到上一张的比例
+                if (state.pendingSrc && state.imageEl.getAttribute('src') !== state.pendingSrc) return;
+                applyLightboxImageFit(state);
+            });
 
             const move = (step) => {
                 const items = lightboxGroups.get(group) || [];
