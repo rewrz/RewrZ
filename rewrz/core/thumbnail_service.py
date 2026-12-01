@@ -5,6 +5,7 @@ import hmac
 import shutil
 import threading
 import time
+import zlib
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
@@ -67,8 +68,10 @@ DEFAULT_PRESETS: Dict[str, ThumbnailPreset] = {
 }
 
 
-_LOCKS: Dict[str, threading.Lock] = {}
-_LOCKS_GUARD = threading.Lock()
+# 生成锁按固定条带分配：键是「媒体 × 预设 × DPR × 格式」的指纹，条目数会随
+# 媒体库长期增长，用字典登记会只增不减。条带化后同键仍然互斥，常驻条目固定；
+# 512 条带下不同变体撞到同一条带的概率极低（单锁约 56 字节，总占用可忽略）。
+_VARIANT_LOCK_STRIPES = tuple(threading.Lock() for _ in range(512))
 _NEGATIVE_CACHE: Dict[str, float] = {}
 _NEGATIVE_CACHE_GUARD = threading.Lock()
 # 列表页会反复解析同一批封面 URL，缓存正向结果可消除每张卡片的重复查询。
@@ -584,10 +587,8 @@ def _compute_sha256(path: Path) -> str:
 
 
 def _get_lock(key: str) -> threading.Lock:
-    with _LOCKS_GUARD:
-        if key not in _LOCKS:
-            _LOCKS[key] = threading.Lock()
-        return _LOCKS[key]
+    index = zlib.crc32(key.encode("utf-8")) % len(_VARIANT_LOCK_STRIPES)
+    return _VARIANT_LOCK_STRIPES[index]
 
 
 def _is_negative_cached(key: str) -> bool:

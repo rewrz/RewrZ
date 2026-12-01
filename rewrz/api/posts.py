@@ -55,7 +55,22 @@ _PREVIEW_MAX_CONCURRENT = 4
 _QUICK_TAG_SUGGEST_RATE_LIMIT_PER_MINUTE = 90
 _PREVIEW_RATE_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
 _PREVIEW_RATE_LOCK = threading.Lock()
+_PREVIEW_RATE_LAST_PRUNE = 0.0
 _PREVIEW_SEMAPHORE = threading.BoundedSemaphore(_PREVIEW_MAX_CONCURRENT)
+
+
+def _prune_preview_rate_buckets(now_ts: float) -> None:
+    """定期清理长期无访问的限流桶，避免用户键只增不减。"""
+    global _PREVIEW_RATE_LAST_PRUNE
+    if now_ts - _PREVIEW_RATE_LAST_PRUNE < 60:
+        return
+    stale_keys = [
+        key for key, bucket in _PREVIEW_RATE_BUCKETS.items()
+        if not bucket or now_ts - bucket[-1] >= 120
+    ]
+    for key in stale_keys:
+        _PREVIEW_RATE_BUCKETS.pop(key, None)
+    _PREVIEW_RATE_LAST_PRUNE = now_ts
 
 
 def _check_preview_rate_limit(user_key: str, limit: Optional[int] = None) -> Tuple[bool, int]:
@@ -66,6 +81,7 @@ def _check_preview_rate_limit(user_key: str, limit: Optional[int] = None) -> Tup
 
     now_ts = time.monotonic()
     with _PREVIEW_RATE_LOCK:
+        _prune_preview_rate_buckets(now_ts)
         bucket = _PREVIEW_RATE_BUCKETS[user_key]
         while bucket and now_ts - bucket[0] >= 60:
             bucket.popleft()

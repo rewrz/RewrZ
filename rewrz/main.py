@@ -79,6 +79,7 @@ from .core.task_scheduler import default_task_scheduler
 from .core import traffic_analytics
 from .core import request_guard  # 垃圾爬虫与扫描路径拦截（最外层，先于会话与数据库）
 from .core import post_views  # 浏览量内存计数，后台批量落库
+from .core import heap_guard  # 空闲期归还 glibc 堆空闲页，避免 RSS 停在历史峰值
 from .core.content_access import (
     build_post_access_cookie_value,
     count_hide_blocks,
@@ -199,8 +200,10 @@ async def lifespan(app: FastAPI):
     await default_task_scheduler.start()
     await traffic_analytics.start_flush_loop()
     post_views.start_post_views_flusher()
+    heap_guard.start_heap_trim_loop()
     yield
     # 关闭时先做最后一次统计刷写，再停止任务调度器
+    heap_guard.stop_heap_trim_loop()
     post_views.stop_post_views_flusher()
     await traffic_analytics.stop_flush_loop()
     await default_task_scheduler.stop()

@@ -43,7 +43,7 @@ RSS_ITEMS_LIMIT_MAX = 100
 # 缓存随内容变更立即失效，不需要维护第二套失效链路。
 _RSS_CACHE_TTL_SECONDS = 60
 _RSS_CACHE_MAX_ENTRIES = 32
-_RSS_CACHE_MAX_CHARS = 4 * 1024 * 1024
+_RSS_CACHE_MAX_CHARS = 2 * 1024 * 1024
 _rss_cache: "OrderedDict[str, tuple[float, str]]" = OrderedDict()
 _rss_cache_chars = 0
 _rss_cache_lock = threading.Lock()
@@ -115,6 +115,17 @@ def clear_rss_feed_cache() -> None:
     with _rss_cache_lock:
         _rss_cache.clear()
         _rss_cache_chars = 0
+
+
+def cache_stats() -> dict:
+    """返回订阅源 XML 缓存的占用情况，供后台系统信息页诊断使用。"""
+    with _rss_cache_lock:
+        return {
+            "entries": len(_rss_cache),
+            "chars": _rss_cache_chars,
+            "max_entries": _RSS_CACHE_MAX_ENTRIES,
+            "max_chars": _RSS_CACHE_MAX_CHARS,
+        }
 
 
 def _build_feed_response(

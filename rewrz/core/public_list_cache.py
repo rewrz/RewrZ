@@ -33,8 +33,10 @@ PUBLIC_CACHE_CONTROL = f"public, max-age=0, s-maxage={DEFAULT_TTL_SECONDS}"
 # 高流量站点文章与归档页数量更多，容量放大后避免热点条目被互相挤出。
 MAX_ENTRIES = 192
 
-# 缓存 HTML 的总字符预算：单页通常几十 KB，按 16MB 上限控制进程常驻内存。
-MAX_TOTAL_CHARS = 16 * 1024 * 1024
+# 缓存 HTML 的总字符预算：单页通常几十 KB。
+# 注意这里按字符计数，中文页面的 str 实际占 2 字节/字符，8MB 字符约等于
+# 16MB 常驻；再叠加渲染期的临时字符串，单进程整页缓存的占用已经不小。
+MAX_TOTAL_CHARS = 8 * 1024 * 1024
 
 # 只有这些查询参数会改变列表页 HTML；?p= 旧链接探测、UTM 与跟踪参数一律忽略，
 # 否则每个变体都会占一个缓存条目并触发一次全量列表查询。
@@ -217,3 +219,14 @@ def invalidate_public_list_cache() -> None:
 def clear_public_list_cache() -> None:
     """测试用：清空缓存并让旧版本条目立即失效。"""
     invalidate_public_list_cache()
+
+
+def cache_stats() -> dict:
+    """返回列表页整页缓存的占用情况，供后台系统信息页诊断使用。"""
+    with _lock:
+        return {
+            "entries": len(_cache),
+            "chars": _total_chars,
+            "max_entries": MAX_ENTRIES,
+            "max_chars": MAX_TOTAL_CHARS,
+        }

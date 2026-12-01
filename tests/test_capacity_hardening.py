@@ -321,3 +321,35 @@ def test_akismet_check_sets_total_timeout(monkeypatch):
         akismet_client.BACKGROUND_TIMEOUT_SECONDS
         > akismet_client.COMMENT_CHECK_TIMEOUT_SECONDS
     )
+
+def test_render_cache_stays_within_byte_budget(monkeypatch):
+    """正文渲染缓存必须有确定上限：超预算按最久未用淘汰，不能随文章数无限常驻。"""
+    from rewrz.core import content_utils
+
+    monkeypatch.setattr(content_utils, "_RENDER_CACHE_MAX_BYTES", 64 * 1024)
+    content_utils.clear_render_cache()
+
+    for index in range(40):
+        markdown_text = f"# 标题 {index}\n\n" + ("正文段落内容。" * 200)
+        content_utils.render_markdown_html(markdown_text)
+
+    stats = content_utils.render_cache_stats()
+    assert stats["budget_bytes"] == 64 * 1024
+    assert stats["bytes"] <= stats["budget_bytes"]
+    assert stats["entries"] < 40
+
+
+def test_avatar_and_variant_locks_are_bounded():
+    """头像拉取锁与缩略图生成锁按固定条带分配，不能随可构造键无限增长。"""
+    from rewrz.api import media as media_api
+    from rewrz.core import thumbnail_service
+
+    for index in range(500):
+        media_api._get_avatar_fetch_lock(f"{index:032x}-128")
+        thumbnail_service._get_lock(f"variant-{index}")
+
+    assert len(media_api._AVATAR_FETCH_LOCK_STRIPES) == 256
+    assert len(thumbnail_service._VARIANT_LOCK_STRIPES) == 512
+    # 同一个键必须落到同一把锁上，互斥语义不能因为条带化而丢失
+    key = "d41d8cd98f00b204e9800998ecf8427e-128"
+    assert media_api._get_avatar_fetch_lock(key) is media_api._get_avatar_fetch_lock(key)

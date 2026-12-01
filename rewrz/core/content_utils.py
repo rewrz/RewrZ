@@ -1,5 +1,8 @@
+import hashlib
 import re
-from functools import lru_cache
+import sys
+import threading
+from collections import OrderedDict
 from html import escape, unescape
 from typing import Callable, Optional
 
@@ -685,14 +688,83 @@ def _render_markdown_with_directives(content_markdown: str) -> str:
     return "".join(parts)
 
 
-@lru_cache(maxsize=128)
+# 正文渲染结果缓存。
+#
+# 此前这里用 6 个独立的 lru_cache(maxsize=128)：键是整篇 Markdown / HTML，
+# 值是整篇渲染结果，同一篇文章会在多个缓存里各留一份完整正文，长文站点累计
+# 常驻可达数十 MB，且进程运行越久越接近上限，RSS 只升不降。
+#
+# 改为共享的字节预算 LRU：键只保留内容摘要（几十字节），值受统一预算约束，
+# 超预算按最久未用淘汰，进程常驻内存因此有确定上限。
+_RENDER_CACHE_MAX_BYTES = 6 * 1024 * 1024
+_RENDER_CACHE_LOCK = threading.Lock()
+_RENDER_CACHE: "OrderedDict[tuple[str, str], str]" = OrderedDict()
+_RENDER_CACHE_BYTES = 0
+
+
+def _render_cache_key(kind: str, *parts: str) -> tuple[str, str]:
+    """按内容摘要构造缓存键，避免把整篇正文当作字典键长期持有。"""
+    digest = hashlib.sha1("\x1f".join(parts).encode("utf-8", "surrogatepass")).hexdigest()
+    return kind, digest
+
+
+def _render_cache_get(key: tuple[str, str]) -> Optional[str]:
+    with _RENDER_CACHE_LOCK:
+        value = _RENDER_CACHE.get(key)
+        if value is None:
+            return None
+        _RENDER_CACHE.move_to_end(key)
+        return value
+
+
+def _render_cache_put(key: tuple[str, str], value: str) -> None:
+    global _RENDER_CACHE_BYTES
+    size = sys.getsizeof(value)
+    # 单条就超预算时直接不缓存，避免一条大正文把整个缓存挤空
+    if size > _RENDER_CACHE_MAX_BYTES:
+        return
+    with _RENDER_CACHE_LOCK:
+        previous = _RENDER_CACHE.pop(key, None)
+        if previous is not None:
+            _RENDER_CACHE_BYTES -= sys.getsizeof(previous)
+        _RENDER_CACHE[key] = value
+        _RENDER_CACHE_BYTES += size
+        while _RENDER_CACHE and _RENDER_CACHE_BYTES > _RENDER_CACHE_MAX_BYTES:
+            _, removed = _RENDER_CACHE.popitem(last=False)
+            _RENDER_CACHE_BYTES -= sys.getsizeof(removed)
+
+
+def clear_render_cache() -> None:
+    """清空正文渲染缓存（测试与内容批量变更后使用）。"""
+    global _RENDER_CACHE_BYTES
+    with _RENDER_CACHE_LOCK:
+        _RENDER_CACHE.clear()
+        _RENDER_CACHE_BYTES = 0
+
+
+def render_cache_stats() -> dict:
+    """返回正文渲染缓存的占用情况，供后台系统信息页诊断使用。"""
+    with _RENDER_CACHE_LOCK:
+        return {
+            "entries": len(_RENDER_CACHE),
+            "bytes": _RENDER_CACHE_BYTES,
+            "budget_bytes": _RENDER_CACHE_MAX_BYTES,
+        }
+
+
 def _render_markdown_html_cached(markdown_content: str) -> str:
+    key = _render_cache_key("md-html", markdown_content)
+    cached = _render_cache_get(key)
+    if cached is not None:
+        return cached
     if not markdown_content.strip():
         return ""
     if ":::" in markdown_content:
-        return _render_markdown_with_directives(markdown_content)
-    rendered = _render_plain_markdown(markdown_content)
-    return _render_task_list_items(rendered)
+        rendered = _render_markdown_with_directives(markdown_content)
+    else:
+        rendered = _render_task_list_items(_render_plain_markdown(markdown_content))
+    _render_cache_put(key, rendered)
+    return rendered
 
 
 def render_markdown_html(content_markdown: Optional[str]) -> str:
@@ -758,36 +830,49 @@ def infer_editor_mode(
     return normalize_editor_mode(fallback)
 
 
-@lru_cache(maxsize=128)
 def _get_effective_content_html_cached(content_markdown: str, content_html: str) -> str:
+    key = _render_cache_key("effective-html", content_markdown, content_html)
+    cached = _render_cache_get(key)
+    if cached is not None:
+        return cached
+
     html_content = content_html.strip()
     if html_content:
         # HTML 模式同样可能带着编辑器写入的尺寸片段与空段落，这里统一收口
-        return sanitize_content_html(strip_empty_paragraphs(apply_image_size_fragments(html_content)))
-
-    return render_markdown_html(content_markdown)
+        result = sanitize_content_html(strip_empty_paragraphs(apply_image_size_fragments(html_content)))
+    else:
+        result = render_markdown_html(content_markdown)
+    _render_cache_put(key, result)
+    return result
 
 
 def get_effective_content_html(content_markdown: Optional[str], content_html: Optional[str]) -> str:
     return _get_effective_content_html_cached(content_markdown or "", content_html or "")
 
 
-@lru_cache(maxsize=128)
 def html_to_plain_text(content_html: Optional[str]) -> str:
     raw_html = content_html or ""
     if not raw_html:
         return ""
+    key = _render_cache_key("html-plain", raw_html)
+    cached = _render_cache_get(key)
+    if cached is not None:
+        return cached
     # 先剥标签再反解实体，避免 &amp; / &nbsp; 以字面量进入摘要
     plain_text = unescape(re.sub(r"<[^>]+>", " ", raw_html))
     plain_text = re.sub(r"\s+", " ", plain_text).strip()
+    _render_cache_put(key, plain_text)
     return plain_text
 
 
-@lru_cache(maxsize=128)
 def markdown_to_plain_text(content_markdown: Optional[str]) -> str:
     markdown_content = content_markdown or ""
     if not markdown_content:
         return ""
+    key = _render_cache_key("md-plain", markdown_content)
+    cached = _render_cache_get(key)
+    if cached is not None:
+        return cached
     plain_text = markdown_content
     plain_text = re.sub(r"```[\s\S]*?```", " ", plain_text)
     plain_text = re.sub(r"`[^`]*`", " ", plain_text)
@@ -799,26 +884,32 @@ def markdown_to_plain_text(content_markdown: Optional[str]) -> str:
     plain_text = re.sub(r"[*_~>\-]+", " ", plain_text)
     plain_text = re.sub(r"<[^>]+>", " ", plain_text)
     plain_text = re.sub(r"\s+", " ", plain_text).strip()
+    _render_cache_put(key, plain_text)
     return plain_text
 
 
-@lru_cache(maxsize=128)
 def _get_effective_plain_text_cached(content_markdown: str, content_html: str) -> str:
+    key = _render_cache_key("effective-plain", content_markdown, content_html)
+    cached = _render_cache_get(key)
+    if cached is not None:
+        return cached
+
     html_content = content_html.strip()
     if html_content:
         plain_text = html_to_plain_text(html_content)
         if plain_text:
+            _render_cache_put(key, plain_text)
             return plain_text
 
     markdown_content = content_markdown.strip()
     if markdown_content:
         rendered_html = render_markdown_html(markdown_content)
         plain_text = html_to_plain_text(rendered_html)
+        if not plain_text:
+            plain_text = markdown_to_plain_text(markdown_content)
         if plain_text:
+            _render_cache_put(key, plain_text)
             return plain_text
-        fallback_text = markdown_to_plain_text(markdown_content)
-        if fallback_text:
-            return fallback_text
 
     return ""
 
@@ -827,23 +918,28 @@ def get_effective_plain_text(content_markdown: Optional[str], content_html: Opti
     return _get_effective_plain_text_cached(content_markdown or "", content_html or "")
 
 
-@lru_cache(maxsize=128)
 def _get_comparable_content_text_cached(content_markdown: str, content_html: str) -> str:
+    key = _render_cache_key("comparable", content_markdown, content_html)
+    cached = _render_cache_get(key)
+    if cached is not None:
+        return cached
+
     html_content = content_html.strip()
     if html_content:
         text = _html_to_comparable_text(html_content)
         if text:
+            _render_cache_put(key, text)
             return text
 
     markdown_content = content_markdown.strip()
     if markdown_content:
         rendered_html = render_markdown_html(markdown_content)
         text = _html_to_comparable_text(rendered_html)
+        if not text:
+            text = markdown_to_plain_text(markdown_content)
         if text:
+            _render_cache_put(key, text)
             return text
-        fallback_text = markdown_to_plain_text(markdown_content)
-        if fallback_text:
-            return fallback_text
 
     return ""
 

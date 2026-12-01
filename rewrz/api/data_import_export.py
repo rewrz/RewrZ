@@ -64,6 +64,9 @@ _IMPORT_JOB_STALE_SECONDS = 120
 _PROGRESS_THROTTLE_SECONDS = 0.3
 _PROGRESS_THROTTLE_STATE: Dict[str, tuple] = {}
 _PROGRESS_THROTTLE_LOCK = threading.Lock()
+# 节流表按 job_id 增长，导入任务不会回收旧键，需要按空闲时长与条数上限清理
+_PROGRESS_THROTTLE_IDLE_SECONDS = 3600
+_PROGRESS_THROTTLE_MAX_ENTRIES = 256
 _UPLOAD_CHUNK_SIZE = 1024 * 1024
 _MAX_WXR_IMPORT_SIZE = 50 * 1024 * 1024
 _MAX_JSON_IMPORT_SIZE = 10 * 1024 * 1024
@@ -346,7 +349,25 @@ def _should_write_progress(job_id: str, stage: str) -> bool:
         )
         if should_write:
             _PROGRESS_THROTTLE_STATE[job_id] = (stage, now)
+            _prune_progress_throttle_locked(now)
     return should_write
+
+
+def _prune_progress_throttle_locked(now: float) -> None:
+    """按空闲时长与条数上限清理节流表，调用方必须持有 _PROGRESS_THROTTLE_LOCK。"""
+    if len(_PROGRESS_THROTTLE_STATE) <= _PROGRESS_THROTTLE_MAX_ENTRIES:
+        return
+    stale_before = now - _PROGRESS_THROTTLE_IDLE_SECONDS
+    for key, entry in list(_PROGRESS_THROTTLE_STATE.items()):
+        if entry[1] < stale_before:
+            _PROGRESS_THROTTLE_STATE.pop(key, None)
+    # 清理后仍然超限时按最久未更新淘汰，保证条目数有确定上限
+    overflow = len(_PROGRESS_THROTTLE_STATE) - _PROGRESS_THROTTLE_MAX_ENTRIES
+    if overflow <= 0:
+        return
+    oldest_keys = sorted(_PROGRESS_THROTTLE_STATE, key=lambda item: _PROGRESS_THROTTLE_STATE[item][1])[:overflow]
+    for key in oldest_keys:
+        _PROGRESS_THROTTLE_STATE.pop(key, None)
 
 
 def _set_import_job_progress(

@@ -434,11 +434,81 @@ def get_system_resources() -> Dict[str, Any]:
             'usage_percent': swap.percent,
             'total_bytes': swap.total
         }
-        
+
+        # 本进程占用：全站内存问题的第一手证据，区分「进程真占」与「文件页缓存」
+        resources['process'] = _process_memory_info()
+        # 各缓存的条目数与预算，用于确认增长落在哪个缓存上
+        resources['caches'] = _cache_footprints()
+        resources['buffers'] = _traffic_buffer_stats()
+
     except Exception as e:
         resources['error'] = str(e)
     
     return resources
+
+
+def _process_memory_info() -> Dict[str, Any]:
+    """采集当前进程的 RSS、历史峰值与线程数。"""
+    info: Dict[str, Any] = {}
+    try:
+        process = psutil.Process(os.getpid())
+        rss_bytes = int(process.memory_info().rss)
+        info['rss'] = format_file_size(rss_bytes)
+        info['rss_bytes'] = rss_bytes
+        info['threads'] = int(process.num_threads())
+    except Exception as exc:
+        info['error'] = str(exc)
+
+    try:
+        import resource
+
+        peak = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+        # Linux 上 ru_maxrss 单位是 KiB，macOS 是字节
+        peak_bytes = peak if sys.platform == "darwin" else peak * 1024
+        info['peak_rss'] = format_file_size(peak_bytes)
+        info['peak_rss_bytes'] = peak_bytes
+    except Exception:
+        pass
+    return info
+
+
+def _cache_footprints() -> list:
+    """汇总进程内各缓存的占用；任一缓存取不到时跳过，不影响整页渲染。"""
+    from ..core import public_list_cache, public_detail_cache
+    from ..core.content_utils import render_cache_stats
+    from ..api import rss as rss_api
+
+    footprints: list = []
+
+    def _record(name: str, loader) -> None:
+        try:
+            stats = dict(loader() or {})
+        except Exception:
+            return
+        used = int(stats.get("chars", stats.get("bytes", 0)) or 0)
+        budget = int(stats.get("max_chars", stats.get("budget_bytes", 0)) or 0)
+        footprints.append({
+            "name": name,
+            "entries": int(stats.get("entries", 0) or 0),
+            "used": format_file_size(used),
+            "budget": format_file_size(budget) if budget else "-",
+        })
+
+    _record("列表页整页缓存", public_list_cache.cache_stats)
+    _record("详情页整页缓存", public_detail_cache.cache_stats)
+    _record("订阅源 XML 缓存", rss_api.cache_stats)
+    _record("正文渲染缓存", render_cache_stats)
+    return footprints
+
+
+def _traffic_buffer_stats() -> Dict[str, Any]:
+    """访问统计内存缓冲的条目数：这些结构有上限，用来说明它们不是泄漏源。"""
+    try:
+        from ..core.traffic_analytics import buffer_stats
+
+        return buffer_stats()
+    except Exception:
+        return {}
 
 
 def get_disk_info() -> Dict[str, Any]:

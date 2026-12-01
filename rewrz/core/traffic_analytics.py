@@ -201,6 +201,25 @@ def end_request() -> None:
             _ACTIVE_REQUESTS -= 1
 
 
+def active_request_count() -> int:
+    """当前正在处理的动态请求数，供空闲期内存整理判断负载。"""
+    return max(0, int(_ACTIVE_REQUESTS))
+
+
+def buffer_stats() -> dict:
+    """返回统计缓冲的条目数，供后台系统信息页确认内存是否只增不减。"""
+    with _LOCK:
+        return {
+            "minute_buckets": len(_MINUTE_BUCKETS),
+            "hour_buckets": len(_HOUR_BUCKETS),
+            "dimension_days": len(_DIMENSION_VALUES),
+            "visitor_hashes": sum(len(values) for values in _VISITOR_VALUES.values()),
+            "visitor_flushed": sum(len(values) for values in _VISITOR_FLUSHED.values()),
+            "anomaly_pending": len(_ANOMALY_PENDING),
+            "ip_minute_keys": len(_IP_MINUTE_COUNTS) + len(_BEACON_IP_MINUTE_COUNTS),
+        }
+
+
 def _get_client_ip(request) -> str:
     # 必须使用后台安全模块的实现：只信任配置的可信代理
     from .admin_security import get_client_ip

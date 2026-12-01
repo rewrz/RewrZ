@@ -32,8 +32,9 @@ DEFAULT_TTL_SECONDS = 20
 # 最多缓存多少个页面变体（文章 + 页面 + 主题组合）
 MAX_ENTRIES = 384
 
-# 缓存 HTML 的总字符预算：按 16MB 上限控制进程常驻内存
-MAX_TOTAL_CHARS = 16 * 1024 * 1024
+# 缓存 HTML 的总字符预算：按 8MB 字符（中文约 16MB 常驻）控制进程内存。
+# 详情页 TTL 只有 20 秒，预算给到几十 MB 只会让冷门长文长期占着内存不放。
+MAX_TOTAL_CHARS = 8 * 1024 * 1024
 
 # CSRF 令牌占位符：命中缓存时替换为当前访客的令牌
 CSRF_TOKEN_PLACEHOLDER = "__REWRZ_CSRF_TOKEN__"
@@ -219,3 +220,14 @@ def invalidate_public_detail_cache() -> None:
 def clear_public_detail_cache() -> None:
     """测试用：清空缓存并让旧版本条目立即失效。"""
     invalidate_public_detail_cache()
+
+
+def cache_stats() -> dict:
+    """返回详情页整页缓存的占用情况，供后台系统信息页诊断使用。"""
+    with _lock:
+        return {
+            "entries": len(_cache),
+            "chars": _total_chars,
+            "max_entries": MAX_ENTRIES,
+            "max_chars": MAX_TOTAL_CHARS,
+        }

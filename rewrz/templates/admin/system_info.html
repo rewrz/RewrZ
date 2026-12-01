@@ -376,6 +376,53 @@
                 </div>
             </div>
         </div>
+
+        <!-- 进程内存与缓存占用：用于判断内存增长落在进程还是文件页缓存 -->
+        {% if system_info.resources.process %}
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-gray-50 p-4 rounded-lg">
+                <h3 class="font-semibold text-gray-800 mb-3">
+                    <i class="fas fa-chart-line admin-accent-text mr-2"></i>
+                    进程内存
+                </h3>
+                <dl class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">当前 RSS:</dt>
+                        <dd class="font-mono">{{ system_info.resources.process.rss or '-' }}</dd>
+                    </div>
+                    {% if system_info.resources.process.peak_rss %}
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">历史峰值:</dt>
+                        <dd class="font-mono">{{ system_info.resources.process.peak_rss }}</dd>
+                    </div>
+                    {% endif %}
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">线程数:</dt>
+                        <dd class="font-mono">{{ system_info.resources.process.threads or '-' }}</dd>
+                    </div>
+                </dl>
+            </div>
+            <div class="bg-gray-50 p-4 rounded-lg">
+                <h3 class="font-semibold text-gray-800 mb-3">
+                    <i class="fas fa-database admin-accent-text mr-2"></i>
+                    进程内缓存
+                </h3>
+                <dl class="space-y-2 text-sm">
+                    {% for cache in system_info.resources.caches %}
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">{{ cache.name }}:</dt>
+                        <dd class="font-mono">{{ cache.entries }} 条 / {{ cache.used }}（上限 {{ cache.budget }}）</dd>
+                    </div>
+                    {% endfor %}
+                </dl>
+                {% if system_info.resources.buffers %}
+                <p class="mt-2 text-xs text-gray-600">
+                    统计缓冲：分钟 {{ system_info.resources.buffers.minute_buckets }}，UV 哈希 {{ system_info.resources.buffers.visitor_hashes }}，异常 {{ system_info.resources.buffers.anomaly_pending }}
+                </p>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
         {% endif %}
     </div>
 

@@ -8,6 +8,7 @@ import re
 import shutil
 import threading
 import time
+import zlib
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -61,8 +62,9 @@ _AVATAR_CACHE_MAX_AGE_SECONDS = 604800
 # 负缓存按外部邮箱哈希增长，必须有上限，避免长期运行后无界占用内存
 _AVATAR_NEGATIVE_CACHE_MAX_ENTRIES = 512
 _AVATAR_NEGATIVE_CACHE: Dict[str, float] = {}
-_AVATAR_FETCH_LOCKS: Dict[str, threading.Lock] = {}
-_AVATAR_FETCH_LOCKS_GUARD = threading.Lock()
+# 拉取锁按固定条带分配：键来自外部可构造的邮箱哈希，用字典登记会无界增长，
+# 条带化后同一键仍然互斥，不同键最多撞到同一条带而退回默认头像。
+_AVATAR_FETCH_LOCK_STRIPES = tuple(threading.Lock() for _ in range(256))
 
 
 def _avatar_cache_prefix(email_hash: str, size: int) -> str:
@@ -79,12 +81,8 @@ def _find_cached_avatar(email_hash: str, size: int) -> Optional[Path]:
 
 
 def _get_avatar_fetch_lock(key: str) -> threading.Lock:
-    with _AVATAR_FETCH_LOCKS_GUARD:
-        lock = _AVATAR_FETCH_LOCKS.get(key)
-        if lock is None:
-            lock = threading.Lock()
-            _AVATAR_FETCH_LOCKS[key] = lock
-        return lock
+    index = zlib.crc32(key.encode("utf-8")) % len(_AVATAR_FETCH_LOCK_STRIPES)
+    return _AVATAR_FETCH_LOCK_STRIPES[index]
 
 
 def _serve_default_avatar() -> FileResponse:
