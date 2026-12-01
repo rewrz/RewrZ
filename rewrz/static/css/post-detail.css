@@ -2609,12 +2609,21 @@ body.site-shell[data-current-theme="galaxy"] .poetry-section .poetry-format-badg
     background: transparent;
 }
 
+/* 宽度跟随原图像素，不做放大：窄长图按原宽度居中展示，宽图最多撑满容器 */
 .micro-detail-gallery[data-count="1"] .micro-detail-gallery-item img {
-    width: 100%;
+    width: auto;
+    max-width: 100%;
     height: auto;
     max-height: none;
+    margin-inline: auto;
     aspect-ratio: auto;
     object-fit: contain;
+}
+
+/* 单图容器可能比图片更宽，放大角标与悬停渐变会脱离图片落在空白处，单图不叠加这两层 */
+.micro-detail-gallery[data-count="1"] .micro-detail-gallery-item::after,
+.micro-detail-gallery[data-count="1"] .micro-detail-gallery-zoom {
+    display: none;
 }
 
 .micro-detail-gallery[data-count="2"] .micro-detail-gallery-item {

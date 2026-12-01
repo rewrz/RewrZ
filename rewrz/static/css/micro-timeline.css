@@ -308,7 +308,13 @@
     transition: transform 0.45s ease;
 }
 
-/* 超长图（长截图）：裁切顶部做预览并标注「长图」，点开进灯箱可按宽度铺满、纵向滚动看全图 */
+/* 超长图（长截图）：裁切顶部做预览并标注「长图」，点开进灯箱可按宽度铺满、纵向滚动看全图。
+   预览宽度不超过原图像素宽度，窄长图不会被硬拉宽而发糊；容器同步收窄，角标始终贴着图片。 */
+.micro-media-single[data-long-image="1"] {
+    width: min(100%, var(--single-natural-width, 100%));
+    margin-inline: auto;
+}
+
 .micro-media-single[data-long-image="1"] img {
     width: 100%;
     max-height: none;

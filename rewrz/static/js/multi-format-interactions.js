@@ -12,7 +12,7 @@ const LIGHTBOX_STYLE_TEXT = [
     '[data-lightbox-modal] .rwlb-scroll{display:flex;justify-content:center;width:100%;max-height:84vh;overflow:hidden;border-radius:.75rem;}',
     '[data-lightbox-modal] .rwlb-scroll.is-scroll{display:block;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}',
     '[data-lightbox-modal] .rwlb-image{display:block;max-width:100%;max-height:84vh;width:auto;height:auto;margin:0 auto;border-radius:.75rem;pointer-events:auto;}',
-    '[data-lightbox-modal] .rwlb-scroll.is-scroll .rwlb-image{width:100%;max-height:none;border-radius:0;}',
+    '[data-lightbox-modal] .rwlb-scroll.is-scroll .rwlb-image{width:min(100%,var(--rwlb-natural-width,100%));max-height:none;border-radius:0;}',
     '[data-lightbox-modal] .rwlb-caption{margin-top:.75rem;text-align:center;font-size:.875rem;line-height:1.6;color:rgba(255,255,255,.84);}',
     '[data-lightbox-modal] .rwlb-counter{margin-top:.25rem;text-align:center;font-size:.75rem;color:rgba(255,255,255,.62);}',
 ].join('');
@@ -1413,6 +1413,8 @@ class MultiFormatInteractions {
             if (!naturalWidth || !naturalHeight) return;
             const host = img.closest('.micro-media-single');
             if (!host) return;
+            // 记录原图宽度，供长图预览时限制「不放大超过原始像素」，避免窄长图被拉糊
+            host.style.setProperty('--single-natural-width', `${naturalWidth}px`);
             // NSFW 卡片有自己的遮罩角标，不叠加长图标记
             if (img.closest('[data-content-rating="nsfw"]')) return;
             host.dataset.longImage = naturalHeight / naturalWidth >= 2.2 ? '1' : '0';
@@ -1495,11 +1497,15 @@ class MultiFormatInteractions {
             const scrollEl = state.scrollEl;
             if (!image || !scrollEl) return;
             scrollEl.classList.remove('is-scroll');
+            scrollEl.style.removeProperty('--rwlb-natural-width');
             scrollEl.scrollTop = 0;
             const naturalWidth = image.naturalWidth || 0;
             const naturalHeight = image.naturalHeight || 0;
             if (!naturalWidth || !naturalHeight) return;
             if (naturalHeight / naturalWidth >= 2.2) {
+                // 长图按原图像素宽度铺满，但不放大超过原始宽度：
+                // 又窄又长的图（如 320×2400 的长截图）硬拉到容器宽度只会更糊
+                scrollEl.style.setProperty('--rwlb-natural-width', `${naturalWidth}px`);
                 scrollEl.classList.add('is-scroll');
             }
         };
