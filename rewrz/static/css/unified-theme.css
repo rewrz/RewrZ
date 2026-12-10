@@ -6740,6 +6740,34 @@ body.is-nsfw .micro-image-grid img.is-nsfw-revealed {
     filter: none;
 }
 
+/* ===== 正文超长内容换行（全站通用） ===== */
+/* 微博、文章、页面正文里的长链接与没有空格的英文串必须能在窄屏断开，
+   否则会把卡片甚至整页宽度撑破。overflow-wrap 可继承，先写 break-word
+   兼容旧内核，再用 anywhere 让长链接参与最小宽度计算。 */
+.post-content,
+.page-content,
+.anime-content,
+.exhibit-content,
+.micro-preview-content,
+.micro-card-text,
+.comment-body,
+#content-preview {
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+/* 行内链接是最常见的破版来源，单独兜底一次，避免继承链被中间层重置 */
+.post-content a,
+.page-content a,
+.anime-content a,
+.exhibit-content a,
+.micro-preview-content a,
+.micro-card-text a,
+.comment-body a {
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
 /* ===== 正文图片尺寸档位（Markdown attr_list 使用） ===== */
 /* 文章与页面共用同一套档位，容器类名不同故统一列出 */
 .post-content img.md-img-xs,

@@ -755,10 +755,10 @@ body.micro-immersive-open {
     font-weight: bold;
 }
 
-/* 引用样式 */
+/* 引用样式：引号图形独占顶部留白，不叠在引文正文上 */
 .post-content blockquote {
     margin: var(--spacing-6) 0;
-    padding: var(--spacing-4) var(--spacing-6);
+    padding: 2.7rem var(--spacing-6) var(--spacing-4);
     background: var(--color-surface-secondary);
     border-left: 4px solid var(--color-primary);
     border-radius: 0 var(--radius-md) var(--radius-md) 0;
@@ -766,15 +766,21 @@ body.micro-immersive-open {
     font-style: italic;
 }
 
+.post-content blockquote > :last-child {
+    margin-bottom: 0;
+}
+
 .post-content blockquote::before {
-    content: '"';
+    content: '“';
     position: absolute;
-    top: -10px;
-    left: var(--spacing-4);
-    font-size: 3em;
+    top: 0.35rem;
+    left: var(--spacing-6);
+    font-size: 2.1rem;
+    line-height: 1;
     color: var(--color-primary);
     opacity: 0.3;
     font-family: var(--font-family-heading);
+    pointer-events: none;
 }
 
 /* 代码样式 */
@@ -1623,6 +1629,11 @@ body.site-shell[data-current-theme="galaxy"] .donation-theme-elegant {
     color: var(--color-text);
     font-style: normal;
     background: transparent;
+}
+
+/* 微动态正文的引用是窄行引用，去掉文章页的大引号装饰，避免压在文字上 */
+.micro-detail-card .micro-content blockquote::before {
+    content: none;
 }
 
 .micro-detail-card .micro-content blockquote p {

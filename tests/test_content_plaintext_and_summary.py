@@ -228,6 +228,40 @@ def test_chat_block_keeps_unruled_colon_inside_message() -> None:
     assert "我的意思是：这句其实是正文。" in rendered
 
 
+def test_chat_block_renders_plain_markdown_as_free_content() -> None:
+    rendered = render_markdown_html(
+        ":::chat\n\n"
+        "**对方：** 看下面这段\n\n"
+        "## 二级标题\n\n"
+        "- 列表一\n"
+        "- 列表二\n\n"
+        "> 引用内容\n\n"
+        "一段普通文字。\n\n"
+        ":::"
+    )
+
+    # 没有说话人的 Markdown 段落是旁白/说明，不能拆成一条条气泡
+    assert "md-chat-free" in rendered
+    assert "<h2>二级标题</h2>" in rendered
+    assert "<li>列表一</li>" in rendered
+    assert "一段普通文字。" in rendered
+    assert rendered.count("md-chat-bubble") == 1
+    # 标题只出现在整段正文里，不能再进气泡
+    assert 'md-chat-free"><h2>二级标题</h2>' in rendered
+
+
+def test_chat_block_keeps_bare_media_messages_as_bubbles() -> None:
+    rendered = render_markdown_html(
+        ":::chat\n\n[文件] 季度报告.pdf\n\n[链接] 项目主页 | https://example.com\n\n:::"
+    )
+
+    # 没写说话人的文件与链接仍然是消息气泡，只是不带头像
+    assert "md-chat-file" in rendered
+    assert "md-chat-link" in rendered
+    assert "md-chat-free" not in rendered
+    assert "is-bare" in rendered
+
+
 def test_chat_block_link_message_falls_back_on_unsafe_protocol() -> None:
     rendered = render_markdown_html(
         ":::chat\n\n**我：** [链接] 点我 | javascript:alert(1)\n\n"

@@ -104,6 +104,17 @@ body[data-current-theme="mint"] {
     line-height: 1.8;
 }
 
+/* 提示标签之外的所有内容都在这一层，flex 才不会把标题、列表拆成一格一格 */
+.md-notice-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+.md-notice-body > :first-child { margin-top: 0; }
+.md-notice-body > :last-child { margin-bottom: 0; }
+
 .md-block-notice::before {
     content: '提示';
     flex: none;
@@ -674,6 +685,85 @@ body[data-current-theme="mint"] {
 .md-chat-bubble.is-file,
 .md-chat-bubble.is-link {
     padding: 0.5rem 0.75rem;
+}
+
+/* ===== 聊天卡里的整段正文 =====
+   没有说话人的段落是旁白或大段说明：按正文渲染而不是气泡，
+   否则一段带标题、列表的 Markdown 会被拆成一条条气泡。 */
+.md-chat-free {
+    color: var(--color-text);
+    line-height: 1.8;
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+.md-chat-free > :first-child { margin-top: 0; }
+.md-chat-free > :last-child { margin-bottom: 0; }
+
+/* 版式卡是卡片内容，不是文档目录：
+   卡内标题统一收回到正文级别，避免 Markdown 标题把卡片撑变形。
+   详情页的文章排版规则特异性更高（.article-detail-card .article-content h2），
+   这里用 !important 收口，否则标题会按文章版心放大并带出 Markdown 装饰符号。 */
+.md-block-chat :is(h1, h2, h3, h4, h5, h6),
+.md-block-interview :is(h1, h2, h3, h4, h5, h6),
+.md-block-quote :is(h1, h2, h3, h4, h5, h6),
+.md-block-notice :is(h1, h2, h3, h4, h5, h6),
+.md-block-columns :is(h1, h2, h3, h4, h5, h6),
+.md-block-timeline :is(h1, h2, h3, h4, h5, h6) {
+    margin: 0.55rem 0 0.3rem !important;
+    font-size: 1.02em !important;
+    font-weight: 700 !important;
+    line-height: 1.5;
+    letter-spacing: 0;
+    padding-top: 0;
+}
+
+.md-block-chat :is(h1, h2, h3, h4, h5, h6)::before,
+.md-block-interview :is(h1, h2, h3, h4, h5, h6)::before,
+.md-block-quote :is(h1, h2, h3, h4, h5, h6)::before,
+.md-block-notice :is(h1, h2, h3, h4, h5, h6)::before,
+.md-block-columns :is(h1, h2, h3, h4, h5, h6)::before,
+.md-block-timeline :is(h1, h2, h3, h4, h5, h6)::before {
+    content: none !important;
+    display: none !important;
+}
+
+/* 列表在窄气泡里只留必要缩进，不按文档版心排版 */
+.md-chat-bubble :is(ul, ol),
+.md-interview-body :is(ul, ol) {
+    margin: 0.4rem 0;
+    padding-left: 1.15rem;
+}
+
+/* 引用在卡片里保持紧凑，不套文章页的大引号装饰 */
+.md-block-chat blockquote,
+.md-block-interview blockquote,
+.md-block-notice blockquote,
+.md-block-columns blockquote,
+.md-block-timeline blockquote {
+    margin: 0.5rem 0;
+    padding: 0.15rem 0 0.15rem 0.75rem;
+    border-left: 3px solid color-mix(in srgb, var(--color-primary) 34%, var(--color-border) 66%);
+    border-radius: 0;
+    background: transparent;
+    font-style: normal;
+}
+
+.md-block-chat blockquote::before,
+.md-block-interview blockquote::before,
+.md-block-quote blockquote::before,
+.md-block-notice blockquote::before,
+.md-block-columns blockquote::before,
+.md-block-timeline blockquote::before {
+    content: none !important;
+}
+
+.md-block-chat blockquote:first-child,
+.md-block-interview blockquote:first-child,
+.md-block-chat blockquote:last-child,
+.md-block-interview blockquote:last-child {
+    margin-top: 0;
+    margin-bottom: 0;
 }
 
 @media (max-width: 640px) {

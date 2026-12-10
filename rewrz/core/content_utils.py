@@ -487,12 +487,19 @@ def _render_chat_block(inner: str) -> str:
                     side = "is-left"
                     avatar = speaker
                 body_source = paragraph[prefix_length:]
-            else:
-                last_speaker = ""
 
             body, message_kind = _render_chat_message_body(body_source)
             if not body:
                 continue
+
+            if speaker_match is None:
+                last_speaker = ""
+                if message_kind == "text":
+                    # 没有说话人的段落是聊天里的旁白或整段说明文字。
+                    # 之前这类段落一律套气泡，导致段落内带标题、列表的 Markdown
+                    # 被拆成一条条气泡；这里改成不套气泡的整段正文渲染。
+                    items.append(f'<div class="md-chat-free">{body}</div>')
+                    continue
 
             is_continuation = speaker_match is not None and speaker == last_speaker
             avatar_html = ""
@@ -511,7 +518,7 @@ def _render_chat_block(inner: str) -> str:
             if is_continuation:
                 item_class += " is-continuation"
             if speaker_match is None:
-                # 没有说话人的段落没有头像列，样式层要补回缩进保持气泡对齐
+                # 没写说话人的文件/链接/图片消息没有头像列，样式层要补回缩进保持气泡对齐
                 item_class += " is-bare"
             if message_kind == "image":
                 # 图片可能很高，头像改为顶部对齐
@@ -552,7 +559,8 @@ def _render_directive_block(name: str, arg: str, inner: str) -> str:
         if images:
             pair_class = " md-gallery-pair" if len(images) == 2 else ""
             return f'<div class="md-block md-block-gallery{pair_class}">{"".join(images)}</div>'
-        return f'<div class="md-block md-block-gallery">{inner_html}</div>'
+        # 没有图片时不能套网格容器，否则段落与列表会被拆成一格一格的
+        return f'<div class="md-block">{inner_html}</div>'
 
     if name == "quote":
         return f'<figure class="md-block md-block-quote"><blockquote>{inner_html}</blockquote></figure>'
@@ -560,7 +568,11 @@ def _render_directive_block(name: str, arg: str, inner: str) -> str:
     if name == "notice":
         notice_arg = (arg.strip().split() or [""])[0].lower()
         notice_class = "is-warn" if notice_arg in {"warn", "warning"} else "is-info"
-        return f'<aside class="md-block md-block-notice {notice_class}">{inner_html}</aside>'
+        # 提示块用 flex 排「提示」标签，正文必须单独包一层，否则标题、列表会各自成为一格
+        return (
+            f'<aside class="md-block md-block-notice {notice_class}">'
+            f'<div class="md-notice-body">{inner_html}</div></aside>'
+        )
 
     if name == "columns":
         left_inner, right_inner, remainder, has_columns = _split_directive_columns(inner)
