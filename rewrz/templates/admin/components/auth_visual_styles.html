@@ -1,4 +1,11 @@
 <style>
+    :root {
+        /* 登录页始终使用暗色玻璃背景，文字色独立于前台动态主题，保证对比度 */
+        --login-text: rgba(255, 255, 255, 0.96);
+        --login-text-soft: rgba(255, 255, 255, 0.78);
+        --login-text-muted: rgba(255, 255, 255, 0.68);
+        --login-link: color-mix(in srgb, var(--color-primary) 42%, #ffffff 58%);
+    }
     .admin-login-page {
         overflow: hidden;
         background: #090d1f;

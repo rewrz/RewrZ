@@ -23,12 +23,13 @@
     <script>
         (function() {
             var doc = document.documentElement;
-            var darkThemes = ['dark', 'galaxy'];
             var theme = {{ current_theme | tojson }} || 'light';
+            var isDark = {{ (resolved_theme.is_dark if resolved_theme else false) | tojson }};
             doc.dataset.currentTheme = theme;
             doc.dataset.themeSource = {{ resolved_theme.theme_source | tojson if resolved_theme else '"site_default"' }};
+            doc.dataset.themeIsDark = isDark ? 'true' : 'false';
             doc.classList.add(theme);
-            if (darkThemes.indexOf(theme) >= 0) {
+            if (isDark) {
                 doc.classList.add('dark');
             } else {
                 doc.classList.remove('dark');
@@ -71,7 +72,7 @@
     <!-- Code highlighting：按当前主题直接给出正确的 href，避免先请求亮色再切暗色造成反复阻塞 -->
     {% set _hljs_light = static_asset(request, 'vendor/highlightjs/styles/github-light.min.css') %}
     {% set _hljs_dark = static_asset(request, 'vendor/highlightjs/styles/github-dark.min.css') %}
-    {% set _hljs_is_dark = (current_theme or 'light') in ['dark', 'galaxy'] %}
+    {% set _hljs_is_dark = (resolved_theme.is_dark if resolved_theme else false) %}
     <link
         id="hljs-theme-link"
         rel="stylesheet"
@@ -156,6 +157,7 @@
       data-list-navigation-mode="{{ list_navigation_mode if list_navigation_mode else 'pagination' }}"
       data-glass-intensity="{{ glass_intensity }}"
       data-current-theme="{{ current_theme }}"
+      data-theme-is-dark="{{ 'true' if (resolved_theme and resolved_theme.is_dark) else 'false' }}"
       data-page-background-url="{{ page_background_image_url if page_background_image_url else '' }}"
       data-effect-body-class="{{ effect_body_class if effect_body_class is not none else '' }}"
       data-active-effects='{{ resolved_effects.effects | tojson if resolved_effects else "[]" }}'
@@ -198,7 +200,9 @@
                 <!-- 移动端汉堡菜单按钮 -->
                 <button class="md:hidden p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" 
                         id="mobile-menu-toggle" 
-                        aria-label="切换菜单">
+                        aria-label="切换菜单"
+                        aria-expanded="false"
+                        aria-controls="mobile-nav-menu">
                     <i class="fas fa-bars text-lg text-gray-700 dark:text-gray-300" id="menu-icon"></i>
                 </button>
 
@@ -288,8 +292,10 @@
                         <div class="relative">
                             <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-sm"></i>
                             <input type="text" 
+                                   id="site-search-input"
                                    name="q" 
                                    placeholder="搜索..." 
+                                   aria-label="搜索站内内容"
                                    class="pl-10 pr-4 py-2 w-48 lg:w-64 text-sm bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
                         </div>
                     </form>
@@ -350,7 +356,7 @@
                     <!-- 自定义页面导航 - 移动端折叠菜单 -->
                     {% if custom_pages %}
                     <div class="space-y-1">
-                        <button id="mobile-pages-toggle" class="flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-medium transition-colors hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300">
+                        <button id="mobile-pages-toggle" class="flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-medium transition-colors hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300" aria-expanded="false" aria-controls="mobile-pages-menu">
                             <div class="flex items-center">
                                 <i class="fas fa-folder mr-3 w-4"></i>
                                 页面
@@ -377,6 +383,7 @@
                         <input type="text" 
                                name="q" 
                                placeholder="搜索..." 
+                               aria-label="搜索站内内容"
                                class="flex-1 px-3 py-2 text-sm bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                         <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
                             <i class="fas fa-search"></i>
@@ -428,14 +435,15 @@
     <div class="fixed right-4 bottom-4 z-50 site-music-dock">
         <audio id="global-bg-music" 
                src="{{ homepage_background_music_url }}" 
-               {% if homepage_music_autoplay %}autoplay{% endif %} 
                loop 
                preload="none">
             您的浏览器不支持音频播放。
         </audio>
         <button id="bg-music-toggle" 
                 class="bg-indigo-600 text-white p-3 rounded-full shadow-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-300"
-                title="背景音乐开关">
+                title="背景音乐开关"
+                aria-label="背景音乐开关"
+                aria-pressed="false">
             <i class="fas fa-volume-up"></i>
         </button>
     </div>
@@ -451,19 +459,31 @@
                 return;
             }
             
-            // 检查本地存储的音乐状态
-            const isMusicPlaying = localStorage.getItem('bg-music-playing') === 'true';
-            const isMusicMuted = localStorage.getItem('bg-music-muted') === 'true';
+            const readStored = (key) => {
+                try { return window.localStorage.getItem(key); } catch (_) { return null; }
+            };
+            const writeStored = (key, value) => {
+                try { window.localStorage.setItem(key, value); } catch (_) { /* 隐私模式下忽略 */ }
+            };
+            const musicAutoplayDefault = {{ 'true' if homepage_music_autoplay else 'false' }};
+            const setPlayingUi = (playing) => {
+                button.setAttribute('aria-pressed', playing ? 'true' : 'false');
+                button.title = playing ? '暂停背景音乐' : '播放背景音乐';
+                icon.classList.toggle('fa-volume-up', playing);
+                icon.classList.toggle('fa-volume-off', !playing);
+            };
             
-            // 初始化音频状态
-            if (isMusicPlaying) {
-                audio.play().catch(e => console.log("Autoplay prevented by browser:", e));
-                icon.classList.remove('fa-volume-off');
-                icon.classList.add('fa-volume-up');
+            // 检查本地存储的音乐状态：未记录时按后台默认配置决定是否尝试播放
+            const storedPlaying = readStored('bg-music-playing');
+            const shouldPlay = storedPlaying === null ? musicAutoplayDefault : storedPlaying === 'true';
+            const isMusicMuted = readStored('bg-music-muted') === 'true';
+
+            // 初始化音频状态：不依赖 HTML autoplay，播放被浏览器拦截时回到未播放状态
+            if (shouldPlay) {
+                audio.play().then(() => setPlayingUi(true)).catch(() => setPlayingUi(false));
             } else {
                 audio.pause();
-                icon.classList.remove('fa-volume-up');
-                icon.classList.add('fa-volume-off');
+                setPlayingUi(false);
             }
             
             if (isMusicMuted) {
@@ -474,23 +494,23 @@
             button.addEventListener('click', function() {
                 if (audio.paused) {
                     audio.play().then(() => {
-                        localStorage.setItem('bg-music-playing', 'true');
-                        icon.classList.remove('fa-volume-off');
-                        icon.classList.add('fa-volume-up');
-                    }).catch(e => console.log("Play failed:", e));
+                        writeStored('bg-music-playing', 'true');
+                        setPlayingUi(true);
+                    }).catch(() => {
+                        writeStored('bg-music-playing', 'false');
+                        setPlayingUi(false);
+                    });
                 } else {
                     audio.pause();
-                    localStorage.setItem('bg-music-playing', 'false');
-                    icon.classList.remove('fa-volume-up');
-                    icon.classList.add('fa-volume-off');
+                    writeStored('bg-music-playing', 'false');
+                    setPlayingUi(false);
                 }
             });
             
             // 监听音频播放结束事件（虽然设置了loop，但以防万一）
             audio.addEventListener('ended', function() {
-                localStorage.setItem('bg-music-playing', 'false');
-                icon.classList.remove('fa-volume-up');
-                icon.classList.add('fa-volume-off');
+                writeStored('bg-music-playing', 'false');
+                setPlayingUi(false);
             });
 
             // 滚动时短暂淡出，避免悬浮按钮压住正文；停止滚动后恢复显示

@@ -206,6 +206,24 @@ def get_client_ip(request) -> str:
     return peer or "unknown"
 
 
+# 审计日志单文件上限：超过后轮转为 .1，避免失败请求刷爆磁盘
+_AUDIT_LOG_MAX_BYTES = 5 * 1024 * 1024
+
+
+def _append_bounded_log_line(path: Path, line: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if path.exists() and path.stat().st_size >= _AUDIT_LOG_MAX_BYTES:
+            rotated = path.with_name(path.name + ".1")
+            if rotated.exists():
+                rotated.unlink()
+            path.replace(rotated)
+    except OSError:
+        pass
+    with path.open("a", encoding="utf-8") as fp:
+        fp.write(line)
+
+
 def _write_audit_log(
     *,
     username: str,
@@ -214,21 +232,20 @@ def _write_audit_log(
     success: bool,
     reason: str,
 ) -> None:
-    _AUDIT_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     ts = _now_utc().strftime("%Y-%m-%d %H:%M:%S UTC")
     status = "SUCCESS" if success else "FAILED"
     line = (
         f"{ts}\t{status}\tusername={username}\tip={ip_address}\t"
         f"user_agent={user_agent or '-'}\treason={reason or '-'}\n"
     )
-    with _AUDIT_LOG_PATH.open("a", encoding="utf-8") as fp:
-        fp.write(line)
+    _append_bounded_log_line(_AUDIT_LOG_PATH, line)
 
 
 def _write_admin_action_log(record: dict) -> None:
-    _ADMIN_ACTION_AUDIT_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with _ADMIN_ACTION_AUDIT_LOG_PATH.open("a", encoding="utf-8") as fp:
-        fp.write(json.dumps(record, ensure_ascii=False) + "\n")
+    _append_bounded_log_line(
+        _ADMIN_ACTION_AUDIT_LOG_PATH,
+        json.dumps(record, ensure_ascii=False) + "\n",
+    )
 
 
 def record_login_attempt(

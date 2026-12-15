@@ -122,7 +122,13 @@
         const box = document.getElementById('comment-feedback');
         if (!box) return;
         const classes = FEEDBACK_LEVEL_CLASS[level] || FEEDBACK_LEVEL_CLASS.info;
-        box.innerHTML = `<div class="comments-party__feedback-item ${classes}"><span>${message}</span></div>`;
+        // 用文本节点承载反馈内容，避免服务端返回的消息被当作 HTML 解析
+        const item = document.createElement('div');
+        item.className = `comments-party__feedback-item ${classes}`;
+        const span = document.createElement('span');
+        span.textContent = String(message || '');
+        item.appendChild(span);
+        box.replaceChildren(item);
 
         if (window.multiFormatInteractions && typeof window.multiFormatInteractions.showToast === 'function') {
             window.multiFormatInteractions.showToast(message, level === 'error' ? 'error' : (level === 'success' ? 'success' : 'info'), 1800);
@@ -139,13 +145,17 @@
     };
 
     const updateCount = (delta = 0) => {
+        const badges = document.querySelectorAll('[data-comment-count-text]');
+        if (!badges.length) return;
+        // 同一页面可能存在多个评论数徽章，统一以主徽章为基准同步更新
         const badge = document.getElementById('comment-count-badge');
-        if (!badge) return;
-        const current = parseInt(badge.dataset.count || '0', 10) || 0;
+        const current = parseInt((badge && badge.dataset.count) || badges[0].dataset.count || '0', 10) || 0;
         const next = Math.max(0, current + delta);
-        badge.dataset.count = String(next);
-        const textNode = badge.querySelector('[data-comment-count-text]') || badge;
-        textNode.textContent = `${formatCompactCn(next)} 条`;
+        if (badge) badge.dataset.count = String(next);
+        badges.forEach((node) => {
+            node.dataset.count = String(next);
+            node.textContent = `${formatCompactCn(next)} 条`;
+        });
     };
 
     const extractErrorMessage = (xhr) => {
@@ -249,6 +259,30 @@
         refreshIdentitySummary(form);
     };
 
+    const bindCaptchaRefresh = (form) => {
+        form.querySelectorAll('[data-captcha-image]').forEach((image) => {
+            if (image.dataset.captchaRefreshBound === '1') return;
+            image.dataset.captchaRefreshBound = '1';
+            const refresh = () => {
+                if (!image.dataset.src) return;
+                image.src = `${image.dataset.src}?t=${Date.now()}`;
+                const block = image.closest('[data-captcha-block]');
+                const input = block ? block.querySelector('input[name="captcha"]') : null;
+                if (input) {
+                    input.value = '';
+                    input.focus({ preventScroll: true });
+                }
+            };
+            image.addEventListener('click', refresh);
+            image.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    refresh();
+                }
+            });
+        });
+    };
+
     const revealCaptcha = (form) => {
         const block = form.querySelector('[data-captcha-block]');
         if (!block) return;
@@ -258,6 +292,7 @@
         if (image && image.dataset.src && !image.getAttribute('src')) {
             image.src = `${image.dataset.src}?t=${Date.now()}`;
         }
+        bindCaptchaRefresh(form);
         const input = block.querySelector('input[name="captcha"]');
         if (input) {
             input.focus({ preventScroll: true });
@@ -323,6 +358,7 @@
         form.dataset.commentEnhanced = '1';
 
         applyIdentity(form);
+        bindCaptchaRefresh(form);
 
         const content = form.querySelector('textarea[name="content"]');
         if (content) {
@@ -460,16 +496,20 @@
 
             persistIdentity(form);
 
-            if (responseText.includes('id="comment-')) {
+            // 优先使用服务端响应头判断结果，避免依赖响应 HTML 文案
+            const commentStatus = xhr && typeof xhr.getResponseHeader === 'function'
+                ? (xhr.getResponseHeader('X-RewrZ-Comment-Status') || '')
+                : '';
+            if (commentStatus === 'approved' || (!commentStatus && responseText.includes('id="comment-'))) {
                 const empty = document.getElementById('comment-empty-state');
                 if (empty) empty.remove();
                 updateCount(1);
                 showFeedback('评论发布成功，感谢你的留言 ✨', 'success');
                 resetComposer(form);
-            } else if (responseText.includes('等待审核')) {
+            } else if (commentStatus === 'pending') {
                 showFeedback('评论已提交，审核通过后就会出现在这里。', 'warning');
                 resetComposer(form);
-            } else if (responseText.includes('评论提交成功')) {
+            } else if (commentStatus === 'dropped') {
                 showFeedback('评论已提交成功。', 'success');
                 resetComposer(form);
             } else {
@@ -492,6 +532,31 @@
         const scope = rawTarget && rawTarget.isConnected ? rawTarget : document;
         enhanceForms(scope);
         initRelativeTimes(scope);
+        // 回复框加载完成后自动聚焦输入框，键盘用户可直接输入
+        if (rawTarget && rawTarget.id && rawTarget.id.startsWith('comment-form-')) {
+            const textarea = rawTarget.querySelector('textarea[name="content"]');
+            if (textarea) textarea.focus({ preventScroll: true });
+        }
+    });
+
+    document.body.addEventListener('click', (event) => {
+        const closeBtn = event.target.closest && event.target.closest('[data-reply-close]');
+        if (!closeBtn) return;
+        event.preventDefault();
+        const wrap = closeBtn.closest('[id^="comment-form-"]');
+        if (!wrap) return;
+        const form = wrap.querySelector('form');
+        const textarea = form ? form.querySelector('textarea[name="content"]') : null;
+        if (textarea && textarea.value.trim()) {
+            if (!window.confirm('回复内容尚未发送，确定要收起回复框吗？')) return;
+        }
+        const wrapId = wrap.id || '';
+        const parentId = wrapId.replace('comment-form-', '');
+        wrap.innerHTML = '';
+        // 关闭后把焦点还给对应评论的“回复”按钮
+        const commentEl = document.getElementById(`comment-${parentId}`);
+        const replyBtn = commentEl ? commentEl.querySelector('.comment-reply-btn') : null;
+        if (replyBtn) replyBtn.focus({ preventScroll: true });
     });
 
     document.body.addEventListener('htmx:afterSettle', (event) => {

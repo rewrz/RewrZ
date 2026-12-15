@@ -232,8 +232,8 @@
                             <p class="text-xs text-slate-500 dark:text-slate-400">欢迎补充你的观点和建议。</p>
                         </div>
                     </div>
-                    <span id="comment-count-badge" data-count="{{ post.comments|length }}" class="page-comments-count inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm dark:bg-slate-800 dark:text-slate-200">
-                        {{ (post.comments|length) | compact_number_cn }} 条
+                    <span data-page-comment-count data-count="{{ post.comments|length }}" class="page-comments-count inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm dark:bg-slate-800 dark:text-slate-200">
+                        <span data-comment-count-text>{{ (post.comments|length) | compact_number_cn }} 条</span>
                     </span>
                 </div>
             </div>

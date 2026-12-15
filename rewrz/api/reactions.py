@@ -1,4 +1,5 @@
 from typing import Optional
+import re
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -7,8 +8,10 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core.admin_security import get_client_ip
 from ..core.database import get_db
-from ..core.security import should_use_secure_cookie
+from ..core.rate_limit import SlidingWindowRateLimiter
+from ..core.security import should_use_secure_cookie, verify_same_origin_request
 from ..core.time_utils import utc_now_naive
 from ..crud import reaction as crud_reaction
 from ..models import Comment, Post
@@ -17,6 +20,10 @@ router = APIRouter()
 
 VISITOR_TOKEN_COOKIE = "rewrz_visitor_token"
 VISITOR_TOKEN_MAX_AGE = 365 * 24 * 60 * 60
+_VISITOR_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
+# 匿名互动按来源限流，避免通过轮换 Cookie 批量刷赞或撑大互动表
+_REACTION_RATE_LIMITER = SlidingWindowRateLimiter(limit=60, window_seconds=60)
+_REACTION_SUMMARY_RATE_LIMITER = SlidingWindowRateLimiter(limit=180, window_seconds=60)
 
 
 class LikePayload(BaseModel):
@@ -33,9 +40,19 @@ class ReactPayload(BaseModel):
 
 def _ensure_visitor_token(request: Request) -> tuple[str, bool]:
     existing = (request.cookies.get(VISITOR_TOKEN_COOKIE) or "").strip()
-    if existing:
+    if existing and _VISITOR_TOKEN_RE.match(existing):
         return existing, False
     return secrets.token_urlsafe(24), True
+
+
+def _reject_if_rate_limited(request: Request, limiter: SlidingWindowRateLimiter) -> Optional[JSONResponse]:
+    if limiter.allow(get_client_ip(request)):
+        return None
+    return JSONResponse(
+        {"success": False, "detail": "操作过于频繁，请稍后再试"},
+        status_code=429,
+        headers={"Retry-After": "60"},
+    )
 
 
 def _attach_visitor_cookie(request: Request, response: JSONResponse, token: str) -> None:
@@ -85,6 +102,9 @@ def get_reaction_summary(
     target_id: int = Query(..., ge=1),
     db: Session = Depends(get_db),
 ):
+    limited = _reject_if_rate_limited(request, _REACTION_SUMMARY_RATE_LIMITER)
+    if limited is not None:
+        return limited
     _validate_target_exists(db, target_type, target_id)
     token, should_set_cookie = _ensure_visitor_token(request)
     try:
@@ -110,6 +130,10 @@ def set_like(
     payload: LikePayload,
     db: Session = Depends(get_db),
 ):
+    verify_same_origin_request(request)
+    limited = _reject_if_rate_limited(request, _REACTION_RATE_LIMITER)
+    if limited is not None:
+        return limited
     _validate_target_exists(db, payload.target_type, payload.target_id)
     token, should_set_cookie = _ensure_visitor_token(request)
     try:
@@ -136,6 +160,10 @@ def set_reaction(
     payload: ReactPayload,
     db: Session = Depends(get_db),
 ):
+    verify_same_origin_request(request)
+    limited = _reject_if_rate_limited(request, _REACTION_RATE_LIMITER)
+    if limited is not None:
+        return limited
     _validate_target_exists(db, payload.target_type, payload.target_id)
     token, should_set_cookie = _ensure_visitor_token(request)
     try:

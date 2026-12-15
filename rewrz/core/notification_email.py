@@ -77,14 +77,36 @@ def _smtp_settings(db: Session | None = None) -> dict:
     return _smtp_settings_from_env()
 
 
+def _smtp_settings_isolated() -> dict:
+    """在后台任务中自行打开并关闭短会话读取 SMTP 配置，避免复用请求级会话。"""
+    session = None
+    try:
+        from .database import db_manager
+
+        session = db_manager.get_session()
+        if session is not None:
+            db_cfg = _smtp_settings_from_db(session)
+            if db_cfg["host"]:
+                return db_cfg
+    except Exception:
+        pass
+    finally:
+        if session is not None:
+            try:
+                session.close()
+            except Exception:
+                pass
+    return _smtp_settings_from_env()
+
+
 def is_email_delivery_configured(db: Session | None = None) -> bool:
     """检查当前是否已配置基础邮件投递能力。"""
-    cfg = _smtp_settings(db)
+    cfg = _smtp_settings(db) if db is not None else _smtp_settings_isolated()
     return bool(cfg["host"])
 
 
 def send_email(to_email: str, subject: str, body: str, *, db: Session | None = None) -> bool:
-    cfg = _smtp_settings(db)
+    cfg = _smtp_settings(db) if db is not None else _smtp_settings_isolated()
     if not cfg["host"] or not to_email:
         return False
 

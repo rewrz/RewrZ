@@ -7,19 +7,24 @@
 }
 
 :root {
-  --error-bg: linear-gradient(145deg, #e2e8f0 0%, #c7d2fe 45%, #eff6ff 100%);
-  --error-card-bg: rgba(255, 255, 255, 0.9);
-  --error-card-border: rgba(148, 163, 184, 0.28);
-  --error-text: #0f172a;
-  --error-muted: #475569;
-  --error-soft: #f8fafc;
-  --error-primary: #4f46e5;
-  --error-primary-hover: #4338ca;
-  --error-secondary: #0f766e;
-  --error-secondary-hover: #115e59;
-  --error-warning: #d97706;
-  --error-danger: #dc2626;
-  --error-shadow: 0 28px 80px -32px rgba(15, 23, 42, 0.35);
+  --error-bg: linear-gradient(
+    145deg,
+    var(--color-background-alt, #e2e8f0) 0%,
+    color-mix(in srgb, var(--color-primary, #6366f1) 18%, var(--color-background, #eff6ff)) 45%,
+    var(--color-background, #eff6ff) 100%
+  );
+  --error-card-bg: color-mix(in srgb, var(--color-card-bg, #ffffff) 90%, transparent);
+  --error-card-border: var(--color-border, rgba(148, 163, 184, 0.28));
+  --error-text: var(--color-text, #0f172a);
+  --error-muted: var(--color-text-light, #475569);
+  --error-soft: var(--color-background-alt, #f8fafc);
+  --error-primary: var(--color-primary, #4f46e5);
+  --error-primary-hover: var(--color-primary-hover, #4338ca);
+  --error-secondary: var(--color-secondary, #0f766e);
+  --error-secondary-hover: color-mix(in srgb, var(--color-secondary, #0f766e) 82%, black);
+  --error-warning: var(--color-warning, #d97706);
+  --error-danger: var(--color-error, #dc2626);
+  --error-shadow: 0 28px 80px -32px color-mix(in srgb, var(--color-text, #0f172a) 35%, transparent);
 }
 
 * {
@@ -74,8 +79,8 @@ body {
   gap: 0.5rem;
   border-radius: 999px;
   padding: 0.45rem 0.85rem;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: color-mix(in srgb, var(--color-card-bg, #ffffff) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-border, #94a3b8) 60%, transparent);
   color: var(--error-muted);
   font-size: 0.8rem;
 }
@@ -123,7 +128,7 @@ body {
 .error-meta {
   border-radius: 1.1rem;
   background: var(--error-soft);
-  border: 1px solid rgba(203, 213, 225, 0.72);
+  border: 1px solid var(--color-border, rgba(203, 213, 225, 0.72));
   padding: 1rem 1.1rem;
   color: var(--error-muted);
 }
@@ -170,13 +175,13 @@ body {
 }
 
 .error-action.secondary {
-  background: #ffffff;
+  background: var(--color-card-bg, #ffffff);
   color: var(--error-secondary);
-  border-color: rgba(15, 118, 110, 0.18);
+  border-color: color-mix(in srgb, var(--error-secondary) 24%, var(--color-border, transparent));
 }
 
 .error-action.secondary:hover {
-  background: #f8fafc;
+  background: var(--color-background-alt, #f8fafc);
   color: var(--error-secondary-hover);
 }
 

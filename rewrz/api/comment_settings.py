@@ -8,6 +8,8 @@
 4. 验证码设置
 """
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
 from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
@@ -23,6 +25,7 @@ from ..core.anti_spam import clear_anti_spam_settings_cache
 
 router = APIRouter()
 templates = get_templates()
+logger = logging.getLogger(__name__)
 ADMIN_PATH = get_admin_path()
 
 
@@ -232,10 +235,11 @@ async def update_comment_settings(
             "redirect_url": f"{get_request_admin_path(request)}/comment-settings"
         })
         
-    except Exception as e:
+    except Exception:
+        logger.exception("保存评论设置失败")
         return JSONResponse({
             "success": False,
-            "error": f"保存设置失败: {str(e)}"
+            "error": "保存设置失败，请稍后重试"
         }, status_code=500)
 
 
@@ -279,10 +283,11 @@ async def test_akismet_key(
             "message": "API密钥有效" if is_valid else "API密钥无效"
         })
         
-    except Exception as e:
+    except Exception:
+        logger.exception("验证 Akismet 密钥失败")
         return JSONResponse({
             "success": False,
-            "error": f"验证失败: {str(e)}"
+            "error": "验证失败，请稍后重试"
         }, status_code=500)
 
 

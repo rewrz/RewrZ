@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import threading
 import time
+import zlib
 from datetime import datetime, timezone
 from typing import Callable, Iterable, List
 
@@ -19,18 +20,17 @@ PUBLIC_METRICS_CACHE_TTL_SECONDS = 900
 LOCAL_MEMORY_CACHE_MAX_TTL_SECONDS = 60
 
 _local_cache: dict[str, tuple[float, dict]] = {}
-_local_cache_locks: dict[str, threading.Lock] = {}
 _local_cache_guard = threading.Lock()
 _refresh_inflight: set[str] = set()
 
+# 本地缓存与锁都按固定容量收敛：格式归档键含排除格式组合，不能随访问无限登记
+_LOCAL_CACHE_MAX_ENTRIES = 64
+_LOCAL_CACHE_LOCK_STRIPES = tuple(threading.Lock() for _ in range(64))
+
 
 def _get_key_lock(cache_key: str) -> threading.Lock:
-    with _local_cache_guard:
-        lock = _local_cache_locks.get(cache_key)
-        if lock is None:
-            lock = threading.Lock()
-            _local_cache_locks[cache_key] = lock
-        return lock
+    index = zlib.crc32(str(cache_key or "").encode("utf-8")) % len(_LOCAL_CACHE_LOCK_STRIPES)
+    return _LOCAL_CACHE_LOCK_STRIPES[index]
 
 
 def _read_local_cache(cache_key: str) -> dict | None:
@@ -48,8 +48,16 @@ def _read_local_cache(cache_key: str) -> dict | None:
 
 def _write_local_cache(cache_key: str, payload: dict, ttl_seconds: int) -> None:
     memory_ttl = max(1, min(int(ttl_seconds or 0), LOCAL_MEMORY_CACHE_MAX_TTL_SECONDS))
+    now = time.monotonic()
     with _local_cache_guard:
-        _local_cache[cache_key] = (time.monotonic() + memory_ttl, dict(payload))
+        # 写入时顺带清理过期条目，避免长期不访问的键常驻内存
+        expired_keys = [key for key, (expires_at, _payload) in _local_cache.items() if expires_at <= now]
+        for key in expired_keys:
+            _local_cache.pop(key, None)
+        while len(_local_cache) >= _LOCAL_CACHE_MAX_ENTRIES and cache_key not in _local_cache:
+            oldest_key = min(_local_cache, key=lambda key: _local_cache[key][0])
+            _local_cache.pop(oldest_key, None)
+        _local_cache[cache_key] = (now + memory_ttl, dict(payload))
 
 
 def _clear_local_cache(cache_keys: Iterable[str] | None = None) -> None:

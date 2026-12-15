@@ -9,6 +9,7 @@
 5. 初始内容和设置
 6. 安装完成确认
 """
+import logging
 import os
 import re
 import secrets
@@ -48,11 +49,17 @@ from typing import Dict, Any
 
 router = APIRouter()
 templates = get_templates()
+logger = logging.getLogger(__name__)
 
 
 def _is_installer_locked() -> bool:
     """统一安装状态判定，避免未完成安装时被残留文件误锁死。"""
     return bool(settings.installation_complete)
+
+
+def _installer_locked_response() -> JSONResponse:
+    """安装完成后拒绝所有安装写接口，避免被抢占创建管理员或篡改配置。"""
+    return JSONResponse({"success": False, "error": "系统已经安装"}, status_code=400)
 
 
 def _normalize_database_path(raw_path: str) -> str:
@@ -305,6 +312,8 @@ def initialize_database(
     try:
         # 验证 CSRF 令牌
         verify_csrf_token(request, csrf_token)
+        if _is_installer_locked():
+            return _installer_locked_response()
 
         # 保存数据库路径到会话中，供后续步骤使用（限定在项目目录内）
         normalized_database_path = _normalize_database_path(database_path)
@@ -338,10 +347,11 @@ def initialize_database(
             "success": False,
             "error": f"数据库路径不合法: {str(e)}"
         }, status_code=400)
-    except Exception as e:
+    except Exception:
+        logger.exception("安装向导：数据库初始化失败")
         return JSONResponse({
             "success": False,
-            "error": f"数据库初始化失败: {str(e)}"
+            "error": "数据库初始化失败，请查看服务端日志"
         }, status_code=500)
 
 @router.post("/installer/create-admin")
@@ -361,6 +371,8 @@ def create_admin_user(
     try:
         # 验证 CSRF 令牌
         verify_csrf_token(request, csrf_token)
+        if _is_installer_locked():
+            return _installer_locked_response()
         
         db = _open_installer_session(request)
 
@@ -406,10 +418,11 @@ def create_admin_user(
         finally:
             db.close()
         
-    except Exception as e:
+    except Exception:
+        logger.exception("安装向导：创建管理员账户失败")
         return JSONResponse({
             "success": False,
-            "error": f"创建管理员账户失败: {str(e)}"
+            "error": "创建管理员账户失败，请查看服务端日志"
         }, status_code=500)
 
 @router.post("/installer/configure-site")
@@ -430,6 +443,8 @@ def configure_site(
     try:
         # 验证 CSRF 令牌
         verify_csrf_token(request, csrf_token)
+        if _is_installer_locked():
+            return _installer_locked_response()
         
         db = _open_installer_session(request)
 
@@ -485,10 +500,11 @@ def configure_site(
         finally:
             db.close()
         
-    except Exception as e:
+    except Exception:
+        logger.exception("安装向导：站点配置失败")
         return JSONResponse({
             "success": False,
-            "error": f"站点配置失败: {str(e)}"
+            "error": "站点配置失败，请查看服务端日志"
         }, status_code=500)
 
 @router.post("/installer/create-initial-content")
@@ -509,6 +525,8 @@ def create_initial_content(
     try:
         # 验证 CSRF 令牌
         verify_csrf_token(request, csrf_token)
+        if _is_installer_locked():
+            return _installer_locked_response()
 
         created = {
             "categories": 0,
@@ -596,10 +614,11 @@ def create_initial_content(
         finally:
             db.close()
 
-    except Exception as e:
+    except Exception:
+        logger.exception("安装向导：创建初始内容失败")
         return JSONResponse({
             "success": False,
-            "error": f"创建初始内容失败: {str(e)}"
+            "error": "创建初始内容失败，请查看服务端日志"
         }, status_code=500)
 
 @router.post("/installer/configure-admin-path")
@@ -620,6 +639,8 @@ def configure_admin_path(
     try:
         # 验证 CSRF 令牌
         verify_csrf_token(request, csrf_token)
+        if _is_installer_locked():
+            return _installer_locked_response()
         
         # 导入后台路径生成器
         from ..core.admin_path_generator import generate_admin_path, validate_admin_path
@@ -663,10 +684,11 @@ def configure_admin_path(
             "admin_path": admin_path
         })
         
-    except Exception as e:
+    except Exception:
+        logger.exception("安装向导：配置后台路径失败")
         return JSONResponse({
             "success": False,
-            "error": f"配置后台路径失败: {str(e)}"
+            "error": "配置后台路径失败，请查看服务端日志"
         }, status_code=500)
 
 @router.post("/installer/finalize")
@@ -803,9 +825,10 @@ INSTALLATION_COMPLETE="true"
                 settings.reload_config(force=True)
             except Exception:
                 pass
+        logger.exception("安装向导：完成安装失败")
         return JSONResponse({
             "success": False,
-            "error": f"完成安装失败: {str(e)}"
+            "error": "完成安装失败，请查看服务端日志"
         }, status_code=500)
 
 # 旧的简单安装端点（保留兼容性）
@@ -894,9 +917,10 @@ SITE_TIMEZONE="Asia/Shanghai"
         
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
         env_path = Path(get_env_file_path())
         if env_created and env_path.exists():
             env_path.unlink()  # 仅清理当前安装流程新建的 .env，避免误删已部署配置
-        raise HTTPException(status_code=500, detail=f"安装失败: {str(e)}")
+        logger.exception("安装向导：简单安装流程失败")
+        raise HTTPException(status_code=500, detail="安装失败，请查看服务端日志")
 

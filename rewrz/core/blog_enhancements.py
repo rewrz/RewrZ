@@ -12,15 +12,16 @@ import re
 import math
 import hashlib
 import time
+from collections import OrderedDict
 from typing import List, Dict, Any, Optional
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, selectinload, defer
 from sqlalchemy import and_, or_, func, select
 from ..models.post import Post
 from ..models.tag import Tag
 from ..models.category import Category
 from .database import get_db
 from ..crud import setting as setting_crud
-from ..crud.post import get_public_post_conditions
+from ..crud.post import get_public_post_conditions, public_list_load_options
 
 # 相关文章打分要在 Python 侧读取 tags/categories/formats；
 # 不预加载会退化成每篇 3 条懒查询，候选 15 篇就是 45 条附加 SQL。
@@ -29,6 +30,21 @@ _RELATED_POST_LOAD_OPTIONS = (
     selectinload(Post.categories),
     selectinload(Post.formats),
 )
+
+# 打分候选只需要标签/分类/格式与时间，正文与快照 JSON 延迟到最终结果再取，
+# 避免每次渲染把十几篇完整正文读进内存。
+_RELATED_POST_CANDIDATE_OPTIONS = (
+    selectinload(Post.tags),
+    selectinload(Post.categories),
+    selectinload(Post.formats),
+    defer(Post.content_markdown),
+    defer(Post.content_html),
+    defer(Post.version_snapshots),
+    defer(Post.media_attachment_summary),
+)
+
+# 运行时缓存条目上限：键随文章与正文版本增长，必须有界
+_MAX_RUNTIME_CACHE_ENTRIES = 512
 
 
 class BlogEnhancementEngine:
@@ -41,8 +57,8 @@ class BlogEnhancementEngine:
         self.english_reading_speed = 225  # 词/分钟
         # 缓存过期时间（秒）
         self.cache_ttl = 3600  # 1小时
-        # 运行时缓存（支持按键自定义TTL）
-        self._runtime_cache: Dict[str, Dict[str, Any]] = {}
+        # 运行时缓存（支持按键自定义TTL，按 LRU 控制容量上限）
+        self._runtime_cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
         # 性能配置缓存，降低每次过滤器调用的数据库访问
         self._perf_config_cache: Dict[str, Any] = {}
         self._perf_config_expires_at = 0.0
@@ -54,6 +70,7 @@ class BlogEnhancementEngine:
         if cached["expires_at"] <= time.time():
             self._runtime_cache.pop(key, None)
             return None
+        self._runtime_cache.move_to_end(key)
         return cached["value"]
 
     def _cache_set(self, key: str, value: Any, ttl: int) -> None:
@@ -62,6 +79,13 @@ class BlogEnhancementEngine:
             "value": value,
             "expires_at": time.time() + safe_ttl,
         }
+        self._runtime_cache.move_to_end(key)
+        while len(self._runtime_cache) > _MAX_RUNTIME_CACHE_ENTRIES:
+            self._runtime_cache.popitem(last=False)
+
+    def clear_runtime_cache(self) -> None:
+        """内容变化后清空运行时缓存，避免相关文章推荐长时间陈旧。"""
+        self._runtime_cache.clear()
 
     def _load_performance_config(self) -> Dict[str, Any]:
         """
@@ -250,10 +274,10 @@ class BlogEnhancementEngine:
                 if post_ids:
                     related_posts = db.execute(
                         select(Post)
-                        .options(*_RELATED_POST_LOAD_OPTIONS)
+                        .options(*public_list_load_options())
                         .filter(Post.id.in_(post_ids))
                         .filter(*get_public_post_conditions())
-                    ).scalars().all()
+                    ).unique().scalars().all()
                     # 按缓存中的顺序排序
                     post_map = {post.id: post for post in related_posts}
                     return [post_map[post_id] for post_id in post_ids if post_id in post_map]
@@ -268,7 +292,7 @@ class BlogEnhancementEngine:
             tag_ids = [tag.id for tag in current_post.tags]
             tag_related = db.execute(
                 select(Post)
-                .options(*_RELATED_POST_LOAD_OPTIONS)
+                .options(*_RELATED_POST_CANDIDATE_OPTIONS)
                 .join(Post.tags)
                 .filter(
                     Tag.id.in_(tag_ids),
@@ -287,7 +311,7 @@ class BlogEnhancementEngine:
             category_ids = [cat.id for cat in current_post.categories]
             category_related = db.execute(
                 select(Post)
-                .options(*_RELATED_POST_LOAD_OPTIONS)
+                .options(*_RELATED_POST_CANDIDATE_OPTIONS)
                 .join(Post.categories)
                 .filter(
                     Category.id.in_(category_ids),
@@ -310,7 +334,7 @@ class BlogEnhancementEngine:
 
             format_related = db.execute(
                 select(Post)
-                .options(*_RELATED_POST_LOAD_OPTIONS)
+                .options(*_RELATED_POST_CANDIDATE_OPTIONS)
                 .join(Post.formats)
                 .filter(
                     Format.id.in_(format_ids),
@@ -330,12 +354,12 @@ class BlogEnhancementEngine:
         if len(related_posts) < limit:
             recent_posts = db.execute(
                 select(Post)
-                .options(*_RELATED_POST_LOAD_OPTIONS)
+                .options(*_RELATED_POST_CANDIDATE_OPTIONS)
                 .filter(
                     Post.id != current_post.id,
                     *get_public_post_conditions(),
                 )
-                .order_by(Post.published_at.desc())
+                .order_by(Post.published_at.desc(), Post.id.desc())
                 .limit(max(limit * strategy_multiplier, limit))
             ).scalars().all()
 
@@ -347,43 +371,41 @@ class BlogEnhancementEngine:
         
         # 按相关性和发布时间排序，并限制数量
         # 优先级：共同标签数 > 共同分类数 > 发布时间
+        current_tag_ids = {tag.id for tag in (current_post.tags or [])}
+        current_cat_ids = {cat.id for cat in (current_post.categories or [])}
+        current_fmt_ids = {fmt.id for fmt in (current_post.formats or [])}
         scored_posts = []
         for post in related_posts:
             score = 0
-            
-            # 计算标签重叠度
-            if current_post.tags and post.tags:
-                current_tag_ids = set(tag.id for tag in current_post.tags)
-                post_tag_ids = set(tag.id for tag in post.tags)
-                tag_overlap = len(current_tag_ids.intersection(post_tag_ids))
-                score += tag_overlap * 3  # 标签权重更高
-            
-            # 计算分类重叠度
-            if current_post.categories and post.categories:
-                current_cat_ids = set(cat.id for cat in current_post.categories)
-                post_cat_ids = set(cat.id for cat in post.categories)
-                cat_overlap = len(current_cat_ids.intersection(post_cat_ids))
-                score += cat_overlap * 2  # 分类权重中等
-            
-            # 计算格式重叠度
-            if current_post.formats and post.formats:
-                current_fmt_ids = set(fmt.id for fmt in current_post.formats)
-                post_fmt_ids = set(fmt.id for fmt in post.formats)
-                fmt_overlap = len(current_fmt_ids.intersection(post_fmt_ids))
-                score += fmt_overlap * 1  # 格式权重较低
-            
+            if current_tag_ids and post.tags:
+                post_tag_ids = {tag.id for tag in post.tags}
+                score += len(current_tag_ids.intersection(post_tag_ids)) * 3
+            if current_cat_ids and post.categories:
+                post_cat_ids = {cat.id for cat in post.categories}
+                score += len(current_cat_ids.intersection(post_cat_ids)) * 2
+            if current_fmt_ids and post.formats:
+                post_fmt_ids = {fmt.id for fmt in post.formats}
+                score += len(current_fmt_ids.intersection(post_fmt_ids)) * 1
             scored_posts.append((post, score))
         
         # 按分数降序排序，相同分数按发布时间降序
         scored_posts.sort(key=lambda x: (x[1], x[0].published_at or x[0].created_at), reverse=True)
         
-        # 获取前N篇文章
-        result_posts = [post for post, score in scored_posts[:limit]]
+        # 只对最终结果回表加载正文等展示字段
+        result_ids = [post.id for post, _score in scored_posts[:limit]]
+        result_posts = []
+        if result_ids:
+            full_posts = db.execute(
+                select(Post)
+                .options(*public_list_load_options())
+                .filter(Post.id.in_(result_ids))
+            ).unique().scalars().all()
+            post_map = {post.id: post for post in full_posts}
+            result_posts = [post_map[post_id] for post_id in result_ids if post_id in post_map]
         
         # 将文章ID列表存入缓存
-        post_ids = [post.id for post in result_posts]
         if enable_perf_optimization:
-            self._cache_set(cache_key, post_ids, related_cache_ttl)
+            self._cache_set(cache_key, result_ids, related_cache_ttl)
         
         return result_posts
     
@@ -460,6 +482,11 @@ class BlogEnhancementEngine:
 
 # 全局实例
 blog_enhancement = BlogEnhancementEngine()
+
+
+def invalidate_public_enhancement_cache() -> None:
+    """文章内容变化后清空运行时缓存，让相关文章推荐立即反映最新内容。"""
+    blog_enhancement.clear_runtime_cache()
 
 
 def calculate_reading_time(content_markdown: str, content_html: str = None) -> Dict[str, Any]:

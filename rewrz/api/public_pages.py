@@ -154,6 +154,7 @@ def homepage(request: Request, page: int = 1, append: int = 0, db: Session = Dep
         return HTMLResponse(content=cached_html)
 
     page = max(1, int(page or 1))
+    requested_page = page
     homepage_posts_limit = _resolve_homepage_posts_per_page(_get_page_config(db, "homepage_posts_limit", 10), 10)
     list_navigation_mode = _normalize_list_navigation_mode(_get_page_config(db, "list_navigation_mode", "pagination"))
 
@@ -205,11 +206,12 @@ def homepage(request: Request, page: int = 1, append: int = 0, db: Session = Dep
         return _templates.TemplateResponse(request, "fragments/homepage_append.html", context)
 
     response = _templates.TemplateResponse(request, "index.html", context)
-    public_list_cache.store_public_list_html(
-        request,
-        response.body.decode("utf-8"),
-        version=cache_version,
-    )
+    if requested_page == page:
+        public_list_cache.store_public_list_html(
+            request,
+            response.body.decode("utf-8"),
+            version=cache_version,
+        )
     return response
 
 
@@ -233,6 +235,7 @@ def posts_by_media_attachment(
         return HTMLResponse(content=cached_html)
 
     page = max(1, int(page or 1))
+    requested_page = page
     archive_posts_limit = _resolve_archive_posts_per_page(_get_page_config(db, "archive_posts_limit", 20), 20)
     list_navigation_mode = _normalize_list_navigation_mode(_get_page_config(db, "list_navigation_mode", "pagination"))
     total_matched_count = crud_post.count_posts_by_media_attachment(db, normalized_media_slug)
@@ -302,11 +305,12 @@ def posts_by_media_attachment(
         return _templates.TemplateResponse(request, "fragments/media_archive_append.html", context)
 
     response = _templates.TemplateResponse(request, "media_archive.html", context)
-    public_list_cache.store_public_list_html(
-        request,
-        response.body.decode("utf-8"),
-        version=cache_version,
-    )
+    if requested_page == page:
+        public_list_cache.store_public_list_html(
+            request,
+            response.body.decode("utf-8"),
+            version=cache_version,
+        )
     return response
 
 
@@ -330,6 +334,7 @@ def format_page(
         return HTMLResponse(content=cached_html)
 
     page = max(1, int(page or 1))
+    requested_page = page
     canonical_format_slug = resolved_slug or normalize_public_intent_slug(format_slug) or format_slug
     archive_posts_limit = _resolve_archive_posts_per_page(_get_page_config(db, "archive_posts_limit", 20), 20)
     list_navigation_mode = _normalize_list_navigation_mode(_get_page_config(db, "list_navigation_mode", "pagination"))
@@ -493,11 +498,12 @@ def format_page(
         return _templates.TemplateResponse(request, "fragments/format_archive_append.html", context)
 
     response = _templates.TemplateResponse(request, "format_archive.html", context)
-    public_list_cache.store_public_list_html(
-        request,
-        response.body.decode("utf-8"),
-        version=cache_version,
-    )
+    if requested_page == page:
+        public_list_cache.store_public_list_html(
+            request,
+            response.body.decode("utf-8"),
+            version=cache_version,
+        )
     return response
 
 
@@ -520,6 +526,7 @@ def posts_by_category(
         return HTMLResponse(content=cached_html)
 
     page = max(1, int(page or 1))
+    requested_page = page
     archive_posts_limit = _resolve_archive_posts_per_page(_get_page_config(db, "archive_posts_limit", 20), 20)
     list_navigation_mode = _normalize_list_navigation_mode(_get_page_config(db, "list_navigation_mode", "pagination"))
 
@@ -562,11 +569,12 @@ def posts_by_category(
         return _templates.TemplateResponse(request, "fragments/category_archive_append.html", context)
 
     response = _templates.TemplateResponse(request, "category_archive.html", context)
-    public_list_cache.store_public_list_html(
-        request,
-        response.body.decode("utf-8"),
-        version=cache_version,
-    )
+    if requested_page == page:
+        public_list_cache.store_public_list_html(
+            request,
+            response.body.decode("utf-8"),
+            version=cache_version,
+        )
     return response
 
 
@@ -589,6 +597,7 @@ def posts_by_tag(
         return HTMLResponse(content=cached_html)
 
     page = max(1, int(page or 1))
+    requested_page = page
     archive_posts_limit = _resolve_archive_posts_per_page(_get_page_config(db, "archive_posts_limit", 20), 20)
     list_navigation_mode = _normalize_list_navigation_mode(_get_page_config(db, "list_navigation_mode", "pagination"))
 
@@ -631,11 +640,12 @@ def posts_by_tag(
         return _templates.TemplateResponse(request, "fragments/tag_archive_append.html", context)
 
     response = _templates.TemplateResponse(request, "tag_archive.html", context)
-    public_list_cache.store_public_list_html(
-        request,
-        response.body.decode("utf-8"),
-        version=cache_version,
-    )
+    if requested_page == page:
+        public_list_cache.store_public_list_html(
+            request,
+            response.body.decode("utf-8"),
+            version=cache_version,
+        )
     return response
 
 
@@ -658,6 +668,7 @@ def posts_by_month(
         return HTMLResponse(content=cached_html)
 
     page = max(1, int(page or 1))
+    requested_page = page
     archive_posts_limit = _resolve_archive_posts_per_page(_get_page_config(db, "archive_posts_limit", 20), 20)
     list_navigation_mode = _normalize_list_navigation_mode(_get_page_config(db, "list_navigation_mode", "pagination"))
 
@@ -693,11 +704,12 @@ def posts_by_month(
         return _templates.TemplateResponse(request, "fragments/monthly_archive_append.html", context)
 
     response = _templates.TemplateResponse(request, "monthly_archive.html", context)
-    public_list_cache.store_public_list_html(
-        request,
-        response.body.decode("utf-8"),
-        version=cache_version,
-    )
+    if requested_page == page:
+        public_list_cache.store_public_list_html(
+            request,
+            response.body.decode("utf-8"),
+            version=cache_version,
+        )
     return response
 
 
@@ -717,6 +729,7 @@ def archives_page(
         return HTMLResponse(content=cached_html)
 
     page = max(1, int(page or 1))
+    requested_page = page
     archive_posts_limit = _resolve_archive_posts_per_page(_get_page_config(db, "archive_posts_limit", 20), 20)
     list_navigation_mode = _normalize_list_navigation_mode(_get_page_config(db, "list_navigation_mode", "pagination"))
     total_posts_count = db.execute(
@@ -752,9 +765,10 @@ def archives_page(
         return _templates.TemplateResponse(request, "fragments/archives_yearly_append.html", context)
 
     response = _templates.TemplateResponse(request, "archives.html", context)
-    public_list_cache.store_public_list_html(
-        request,
-        response.body.decode("utf-8"),
-        version=cache_version,
-    )
+    if requested_page == page:
+        public_list_cache.store_public_list_html(
+            request,
+            response.body.decode("utf-8"),
+            version=cache_version,
+        )
     return response

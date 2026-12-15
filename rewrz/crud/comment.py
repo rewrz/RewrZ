@@ -14,6 +14,14 @@ from typing import Iterable, List
 _BULK_CHUNK_SIZE = 500
 
 
+def _invalidate_comment_caches() -> None:
+    """评论审核/删除会改变详情页评论区与列表页评论数，需立即失效整页缓存。"""
+    from ..core import public_detail_cache, public_list_cache
+
+    public_detail_cache.invalidate_public_detail_cache()
+    public_list_cache.invalidate_public_list_cache()
+
+
 def _normalize_comment_ids(comment_ids: Iterable[int]) -> List[int]:
     return sorted({comment_id for comment_id in (comment_ids or []) if isinstance(comment_id, int) and comment_id > 0})
 
@@ -101,6 +109,7 @@ def create_comment(db: Session, comment: CommentCreate, ip_address: str = "", us
     db.add(db_comment)
     db.commit()
     db.refresh(db_comment)
+    _invalidate_comment_caches()
     return db_comment
 
 def update_comment_status(db: Session, comment_id: int, status: str):
@@ -110,6 +119,7 @@ def update_comment_status(db: Session, comment_id: int, status: str):
         db_comment.status = status
         db.commit()
         db.refresh(db_comment)
+        _invalidate_comment_caches()
     return db_comment
 
 def delete_comment(db: Session, comment_id: int):
@@ -126,6 +136,7 @@ def delete_comment(db: Session, comment_id: int):
     if db_comment:
         db.delete(db_comment)
         db.commit()
+        _invalidate_comment_caches()
     return db_comment
 
 def bulk_update_comment_status(db: Session, comment_ids: list[int], status: str) -> int:
@@ -143,6 +154,8 @@ def bulk_update_comment_status(db: Session, comment_ids: list[int], status: str)
         )
         affected += int(result.rowcount or 0)
     db.commit()
+    if affected:
+        _invalidate_comment_caches()
     return affected
 
 def bulk_delete_comments(db: Session, comment_ids: list[int]) -> int:
@@ -156,4 +169,6 @@ def bulk_delete_comments(db: Session, comment_ids: list[int]) -> int:
         result = db.execute(delete(Comment).where(Comment.id.in_(chunk)))
         affected += int(result.rowcount or 0)
     db.commit()
+    if affected:
+        _invalidate_comment_caches()
     return affected

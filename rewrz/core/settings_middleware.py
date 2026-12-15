@@ -4,6 +4,8 @@
 在每个请求开始时统一加载所有设置数据到 request.state，
 避免在各个路由中重复查询数据库，提高性能并统一数据流。
 """
+import logging
+
 from fastapi import Request
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -20,6 +22,79 @@ from ..core.template_context import (
     CODE_HIGHLIGHT_THEME_OPTIONS,
     normalize_rss_content_mode,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _build_default_structured_settings() -> Dict[str, Any]:
+    """数据库读取异常时的兜底结构，字段与正常路径保持同构。"""
+    return {
+        "site": {
+            "title": DEFAULT_BASE_SETTINGS["site_title"],
+            "tagline": DEFAULT_BASE_SETTINGS["tagline"],
+            "description": DEFAULT_BASE_SETTINGS["site_description"],
+            "announcement": DEFAULT_BASE_SETTINGS["site_announcement"],
+            "url": "",
+            "admin_email": "",
+            "public_contact_email": "",
+            "logo_light": DEFAULT_BASE_SETTINGS["site_logo_light"],
+            "logo_dark": DEFAULT_BASE_SETTINGS["site_logo_dark"],
+            "favicon": DEFAULT_BASE_SETTINGS["favicon"],
+            "cover_url": DEFAULT_BASE_SETTINGS["site_cover_url"],
+            "copyright_info": DEFAULT_BASE_SETTINGS["copyright_info"],
+            "custom_footer_text": DEFAULT_BASE_SETTINGS["custom_footer_text"],
+            "icp_beian": DEFAULT_BASE_SETTINGS["icp_beian"],
+            "gongan_beian": DEFAULT_BASE_SETTINGS["gongan_beian"],
+        },
+        "seo": {
+            "noindex_site": DEFAULT_BASE_SETTINGS["noindex_site"],
+            "allow_nsfw_indexing": DEFAULT_BASE_SETTINGS["allow_nsfw_indexing"],
+            "block_ai_crawlers": DEFAULT_BASE_SETTINGS["block_ai_crawlers"],
+        },
+        "social": {"links_json": "[]"},
+        "rss": {
+            "enabled": DEFAULT_BASE_SETTINGS["rss_enabled"],
+            "items_limit": 20,
+            "cache_duration": 60,
+            "description": "",
+            "content_mode": normalize_rss_content_mode(DEFAULT_BASE_SETTINGS["rss_content_mode"]),
+        },
+        "pagination": {
+            "homepage_posts_limit": 10,
+            "archive_posts_limit": 20,
+            "search_results_limit": 15,
+            "related_posts_limit": 5,
+            "list_navigation_mode": "pagination",
+        },
+        "display": {"code_highlight_theme": DEFAULT_BASE_SETTINGS["code_highlight_theme"]},
+        "article_cards": {
+            "fallback_source": "local",
+            "fallback_api_url": "https://www.loliapi.com/acg/",
+            "fallback_local_dir": "rewrz/static/images/anime/random",
+            "api_cache_enabled": True,
+            "api_cache_ttl_minutes": 360,
+            "api_cache_cleanup_minutes": 120,
+        },
+        "donation": {
+            "enabled": False,
+            "title": "如果这篇文章对您有帮助，请考虑支持作者",
+            "description": "您的支持是我创作的动力！",
+            "qr_code_url": "",
+            "link_text": "",
+            "link_url": "",
+            "style_theme": "elegant",
+            "show_position": "article_end",
+        },
+        "homepage": {
+            "mode": DEFAULT_HOMEPAGE_SETTINGS["homepage_mode"],
+            "background_image_url": DEFAULT_HOMEPAGE_SETTINGS["homepage_background_image_url"],
+            "background_video_url": DEFAULT_HOMEPAGE_SETTINGS["homepage_background_video_url"],
+            "background_music_url": DEFAULT_HOMEPAGE_SETTINGS["homepage_background_music_url"],
+            "music_autoplay": DEFAULT_HOMEPAGE_SETTINGS["homepage_music_autoplay"],
+            "timeline_shell_enabled": DEFAULT_HOMEPAGE_SETTINGS["homepage_timeline_shell_enabled"],
+        },
+        "sitemap": {"enabled": False},
+    }
 
 
 def _load_settings_from_db(request: Request, setting_keys: list[str]) -> Dict[str, Any]:
@@ -195,10 +270,10 @@ class SettingsMiddleware(BaseHTTPMiddleware):
                 if not hasattr(request.state, key):
                     setattr(request.state, key, default_value)
             
-        except Exception as e:
-            # 如果设置加载失败，使用默认值，确保应用不会崩溃
-            print(f"Warning: Failed to load settings in middleware: {e}")
-            request.state.settings = {}
+        except Exception:
+            # 如果设置加载失败，记录日志并使用默认值，确保应用不会崩溃
+            logger.exception("设置中间件加载设置失败，已回退默认站点设置")
+            request.state.settings = _build_default_structured_settings()
             
             # 设置基本的默认值
             for key, default_value in DEFAULT_BASE_SETTINGS.items():

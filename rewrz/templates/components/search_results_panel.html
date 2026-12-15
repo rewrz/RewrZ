@@ -1,5 +1,11 @@
 <!-- 搜索结果面板（支持整页与 HTMX 片段复用） -->
-{% if search_info.query %}
+{% if search_info.rate_limited %}
+<div class="search-empty-panel rounded-2xl p-8 text-center">
+    <i class="fas fa-hourglass-half search-empty-icon text-5xl"></i>
+    <h2 class="mt-4 text-2xl font-semibold text-gray-800 dark:text-gray-100">搜索过于频繁</h2>
+    <p class="mt-2 text-gray-600 dark:text-gray-300">请稍等片刻后再试。</p>
+</div>
+{% elif search_info.query %}
 <div class="space-y-6">
     <div class="search-results-summary rounded-2xl border p-5 shadow-sm">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -66,7 +72,7 @@
 
             {% for page_num in range(1, search_info.total_pages + 1) %}
             {% if page_num == search_info.page %}
-            <span class="search-pagination-current">{{ page_num }}</span>
+            <span class="search-pagination-current" aria-current="page">{{ page_num }}</span>
             {% elif page_num <= 3 or page_num > search_info.total_pages - 3 or (page_num >= search_info.page - 2 and page_num <= search_info.page + 2) %}
             <a
                 href="?q={{ search_info.query }}&category={{ search_info.category or '' }}&tag={{ search_info.tag or '' }}&format={{ search_info.format or '' }}&sort={{ search_info.sort }}&page={{ page_num }}"

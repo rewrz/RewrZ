@@ -8,7 +8,7 @@ SEO优化API模块
 4. 结构化数据（JSON-LD）
 5. SEO设置管理
 """
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any, Optional
@@ -16,7 +16,7 @@ from datetime import datetime
 import xml.etree.ElementTree as ET
 from urllib.parse import urljoin
 from ..core.database import get_db
-from ..core.security import require_admin_user
+from ..core.security import require_admin_user, verify_csrf_token
 from ..crud import post as crud_post
 from ..crud import category as crud_category
 from ..crud import tag as crud_tag
@@ -184,6 +184,8 @@ def get_homepage_meta_tags(request: Request, db: Session = Depends(get_db)):
 
 @router.post("/api/v1/seo/ping-search-engines")
 def ping_search_engines(
+    request: Request,
+    csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
     current_user: User = Depends(require_admin_user),
     db: Session = Depends(get_db)
 ):
@@ -192,6 +194,7 @@ def ping_search_engines(
     
     向Google、Bing等搜索引擎发送sitemap更新通知
     """
+    verify_csrf_token(request, csrf_token or "")
     # 获取站点URL
     site_url_setting = crud_setting.get_setting(db, key="site_url")
     if not site_url_setting:

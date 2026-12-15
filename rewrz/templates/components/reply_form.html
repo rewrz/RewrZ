@@ -5,7 +5,7 @@
             type="button"
             class="reply-form__close"
             aria-label="收起回复框"
-            onclick="document.getElementById('comment-form-{{ parent_id }}').innerHTML = ''"
+            data-reply-close
         ><i class="fas fa-xmark" aria-hidden="true"></i></button>
     </div>
 
@@ -89,6 +89,7 @@
         {% endif %}
 
         <div class="comment-editor comment-editor--compact">
+            <label for="reply_content_{{ parent_id }}" class="sr-only">回复内容</label>
             <textarea
                 id="reply_content_{{ parent_id }}"
                 name="content"
@@ -126,8 +127,11 @@
                 <img
                     data-captcha-image
                     data-src="/api/v1/captcha"
-                    alt="验证码"
+                    alt="验证码，点击刷新"
                     title="点击刷新"
+                    role="button"
+                    tabindex="0"
+                    aria-label="验证码，点击刷新"
                 >
             </div>
         </div>
@@ -136,7 +140,7 @@
         <div class="comment-submit-row comment-submit-row--compact">
             <span class="comment-submit-row__hint">Ctrl / ⌘ + Enter 快速发送</span>
             <div class="comment-submit-row__actions">
-                <button type="button" class="comment-cancel" onclick="document.getElementById('comment-form-{{ parent_id }}').innerHTML = ''">取消</button>
+                <button type="button" class="comment-cancel" data-reply-close>取消</button>
                 <button type="submit" class="comment-submit comment-submit--compact">
                     <i class="fas fa-paper-plane" data-role="submit-icon" aria-hidden="true"></i>
                     <span>发送回复</span>

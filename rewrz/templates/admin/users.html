@@ -566,7 +566,8 @@ document.addEventListener('DOMContentLoaded', function() {
         try {
             const response = await fetch(`/api/v1/users/${userId}/avatar`, {
                 method: 'DELETE',
-                credentials: 'same-origin'
+                credentials: 'same-origin',
+                headers: { 'X-CSRF-Token': csrfToken }
             });
             if (!response.ok) {
                 const data = await response.json().catch(() => ({}));

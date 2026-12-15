@@ -33,7 +33,7 @@ from .core.database import get_db, create_all_tables, db_manager, set_db_request
 from .core.config import get_env_file_path, settings  # 导入settings实例
 from .schemas import UserCreate, User, PostCreate, PostUpdate, SettingCreate, SettingUpdate
 from .crud import user as crud_user
-from .core.security import get_current_user, verify_password, decode_access_token, is_user_token_payload_valid, should_use_secure_cookie  # 导入安全函数
+from .core.security import get_current_user, verify_password, decode_access_token, is_user_token_payload_valid, should_use_secure_cookie, verify_csrf_token  # 导入安全函数
 from .api import auth as auth_api
 from .api import installer as installer_api
 from .api import posts as posts_api
@@ -55,7 +55,8 @@ from .api import external as external_api
 from .api import public_pages as public_pages_api
 from .api import traffic_beacon as traffic_beacon_api
 from .core.public_profile import get_public_profile_resolver
-from .core.admin_security import should_run_login_audit_auto_cleanup, run_login_audit_auto_cleanup
+from .core.admin_security import should_run_login_audit_auto_cleanup, run_login_audit_auto_cleanup, get_client_ip
+from .core.rate_limit import SlidingWindowRateLimiter
 from .crud import post as crud_post
 from .crud import comment as crud_comment
 from .crud import reaction as crud_reaction
@@ -694,6 +695,7 @@ def _populate_global_request_state(request: Request) -> None:
         request.state.current_theme_source = resolved_theme["theme_source"]
         # 后台与认证页模板直接内联该变量表，避免首屏再发一次阻塞请求
         request.state.theme_variables = resolved_theme["variables"]
+        request.state.theme_is_dark = bool(resolved_theme.get("is_dark", False))
         request.state.glass_intensity = resolved_theme["glass_intensity"]
         request.state.background_image_settings = resolved_theme["background"]
         request.state.current_effect_scene = resolved_effects["scene"]
@@ -846,70 +848,82 @@ async def add_global_context(request: Request, call_next):
     # beacon 请求本身跳过此处统计，避免重复计入请求数。整体由标记位保护，失败不影响响应。
     traffic_tracking = False
     traffic_started = None
+    request_active = False
     is_beacon_request = request.url.path == traffic_analytics.BEACON_PATH
-    if (
-        settings.installation_complete
-        and not is_beacon_request
-        and traffic_analytics.is_enabled()
-    ):
+
+    def end_active_request_once():
+        """并发计数只归还一次，避免异常分支重复递减影响其他请求。"""
+        nonlocal request_active
+        if not request_active:
+            return
+        request_active = False
         try:
-            traffic_analytics.begin_request()
-            traffic_tracking = True
-            traffic_started = time.perf_counter()
+            traffic_analytics.end_request()
         except Exception:
+            pass
+
+    if settings.installation_complete and not is_beacon_request:
+        try:
+            # 即使统计开关关闭也要维护并发计数，heap_guard 依赖它判断空闲时机
+            traffic_analytics.begin_request()
+            request_active = True
+            if traffic_analytics.is_enabled():
+                traffic_tracking = True
+                traffic_started = time.perf_counter()
+        except Exception:
+            request_active = False
             traffic_tracking = False
 
-    # 公开详情页整页缓存命中：跳过设置查询、文章查询、评论装配与模板渲染。
-    # 必须放在会话中间件之内，命中时才能为当前访客签发并使用自己的 CSRF 令牌。
-    detail_cache_version = public_detail_cache.get_public_detail_cache_version()
-    cached_detail = public_detail_cache.get_cached_public_detail_entry(
-        request, version=detail_cache_version
-    )
-    if cached_detail is not None:
-        cached_detail_html, cached_content_id = cached_detail
-        # 命中缓存同样是一次真实浏览：浏览量只累加内存，不产生数据库写
-        if cached_content_id > 0:
-            post_views.increment_post_views(cached_content_id)
-        _ensure_csrf_token(request)
-        cached_response = HTMLResponse(
-            content=public_detail_cache.render_cached_public_detail_html(
-                cached_detail_html, request.state.csrf_token
-            ),
-            headers={"Cache-Control": "private, no-store"},
+    try:
+        # 公开详情页整页缓存命中：跳过设置查询、文章查询、评论装配与模板渲染。
+        # 必须放在会话中间件之内，命中时才能为当前访客签发并使用自己的 CSRF 令牌。
+        detail_cache_version = public_detail_cache.get_public_detail_cache_version()
+        cached_detail = public_detail_cache.get_cached_public_detail_entry(
+            request, version=detail_cache_version
         )
-        # 缓存命中同样是真实 HTTP 请求，必须计入请求数与并发统计
-        if traffic_tracking:
-            try:
-                traffic_analytics.record_http_request(request, cached_response, traffic_started)
-            except Exception:
-                pass
-            try:
-                traffic_analytics.end_request()
-            except Exception:
-                pass
-        return attach_request_id(cached_response)
+        if cached_detail is not None:
+            cached_detail_html, cached_content_id = cached_detail
+            # 命中缓存同样是一次真实浏览：浏览量只累加内存，不产生数据库写
+            if cached_content_id > 0:
+                post_views.increment_post_views(cached_content_id)
+            _ensure_csrf_token(request)
+            cached_response = HTMLResponse(
+                content=public_detail_cache.render_cached_public_detail_html(
+                    cached_detail_html, request.state.csrf_token
+                ),
+                headers={"Cache-Control": "private, no-store"},
+            )
+            # 缓存命中同样是真实 HTTP 请求，必须计入请求数与并发统计
+            if traffic_tracking:
+                try:
+                    traffic_analytics.record_http_request(request, cached_response, traffic_started)
+                except Exception:
+                    pass
+            end_active_request_once()
+            return attach_request_id(cached_response)
 
-    # 列表页整页缓存命中同样提前到建会话之前：命中请求不再占用数据库连接，
-    # 也不重复解析认证、主题与特效。缓存键已忽略无关查询参数，避免探测链接污染。
-    list_cache_version = public_list_cache.get_public_list_cache_version()
-    cached_list_html = public_list_cache.get_cached_public_list_html(
-        request, version=list_cache_version
-    )
-    if cached_list_html is not None:
-        cached_list_response = HTMLResponse(content=cached_list_html)
-        public_list_cache.apply_public_list_cache_headers(request, cached_list_response)
-        if traffic_tracking:
-            try:
-                traffic_analytics.record_http_request(
-                    request, cached_list_response, traffic_started
-                )
-            except Exception:
-                pass
-            try:
-                traffic_analytics.end_request()
-            except Exception:
-                pass
-        return attach_request_id(cached_list_response)
+        # 列表页整页缓存命中同样提前到建会话之前：命中请求不再占用数据库连接，
+        # 也不重复解析认证、主题与特效。缓存键已忽略无关查询参数，避免探测链接污染。
+        list_cache_version = public_list_cache.get_public_list_cache_version()
+        cached_list_html = public_list_cache.get_cached_public_list_html(
+            request, version=list_cache_version
+        )
+        if cached_list_html is not None:
+            cached_list_response = HTMLResponse(content=cached_list_html)
+            public_list_cache.apply_public_list_cache_headers(request, cached_list_response)
+            if traffic_tracking:
+                try:
+                    traffic_analytics.record_http_request(
+                        request, cached_list_response, traffic_started
+                    )
+                except Exception:
+                    pass
+            end_active_request_once()
+            return attach_request_id(cached_list_response)
+    except Exception:
+        # 缓存读取异常同样要归还并发计数，否则计数泄漏会让空闲内存整理永不执行
+        end_active_request_once()
+        raise
 
     # 复用一个 request 级数据库会话给模板层（如响应式图片、相关文章过滤器）
     db_context_token = set_db_request_info(
@@ -964,11 +978,7 @@ async def add_global_context(request: Request, call_next):
                 pass
         raise
     finally:
-        if traffic_tracking:
-            try:
-                traffic_analytics.end_request()
-            except Exception:
-                pass
+        end_active_request_once()
         if request_db_gen is not None:
             try:
                 request_db_gen.close()
@@ -1269,6 +1279,10 @@ def _build_cached_article_image_url(file_name: str, entry: Any) -> str:
 
 def _download_remote_image(remote_url: str) -> Optional[Tuple[bytes, str, str]]:
     try:
+        # 远程封面下载复用导入器的 SSRF 校验：拒绝私网/回环地址并逐跳校验重定向
+        from .core.data_manager import _assert_public_remote_url, _open_remote_media
+
+        _assert_public_remote_url(remote_url)
         request = UrlRequest(
             remote_url,
             headers={
@@ -1276,7 +1290,7 @@ def _download_remote_image(remote_url: str) -> Optional[Tuple[bytes, str, str]]:
                 "Accept": "image/*,*/*;q=0.8",
             },
         )
-        with urlopen(request, timeout=_ARTICLE_API_CACHE_HTTP_TIMEOUT_SECONDS) as response:
+        with _open_remote_media(request, timeout=_ARTICLE_API_CACHE_HTTP_TIMEOUT_SECONDS) as response:
             content_type = str(response.headers.get("Content-Type", "") or "").split(";")[0].strip().lower()
             if not content_type.startswith("image/"):
                 return None
@@ -1287,7 +1301,7 @@ def _download_remote_image(remote_url: str) -> Optional[Tuple[bytes, str, str]]:
 
             final_url = str(response.geturl() or remote_url)
             return payload, content_type, final_url
-    except (HTTPError, URLError, TimeoutError, OSError):
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError):
         return None
 
 
@@ -1949,22 +1963,37 @@ def _safe_local_redirect_target(raw_value: str, fallback: str = "/") -> str:
     return candidate
 
 
+# 密码保护内容解锁按 IP + 文章限流，避免对同一内容无限次尝试密码
+_UNLOCK_RATE_LIMITER = SlidingWindowRateLimiter(limit=8, window_seconds=300)
+
+
 @app.post("/api/v1/posts/{post_id}/unlock")
 def unlock_password_protected_post(
     request: Request,
     post_id: int,
     password: str = Form(...),
     next_url: str = Form("/"),
+    csrf_token: str = Form(""),
     db: Session = Depends(get_db),
 ):
     """
     验证密码保护内容访问密码并设置访问 Cookie
     """
+    verify_csrf_token(request, csrf_token)
     db_post = crud_post.get_post(db, post_id=post_id)
     if db_post is None or db_post.visibility != "password" or not db_post.password:
         raise HTTPException(status_code=404, detail="Post not found")
 
     safe_next_url = _safe_local_redirect_target(next_url)
+
+    if not _UNLOCK_RATE_LIMITER.allow(f"{get_client_ip(request)}:{post_id}"):
+        context = build_base_template_context(request)
+        context.update({
+            "post": db_post,
+            "next_url": safe_next_url,
+            "error_message": "尝试过于频繁，请稍后再试。",
+        })
+        return templates.TemplateResponse(request, "password_protected.html", context, status_code=429)
 
     if not verify_password(password, db_post.password):
         context = build_base_template_context(request)

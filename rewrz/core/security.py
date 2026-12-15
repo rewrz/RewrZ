@@ -90,7 +90,17 @@ def should_use_secure_cookie(connection: HTTPConnection) -> bool:
     """根据配置和请求上下文决定是否启用 Secure Cookie。"""
     if bool(getattr(settings, "COOKIE_SECURE", False)):
         return True
-    forwarded_proto = str(connection.headers.get("x-forwarded-proto", "")).split(",")[0].strip().lower()
+    # 仅当直连地址属于可信代理时才采信 X-Forwarded-Proto，避免客户端伪造该头
+    forwarded_proto = ""
+    peer_host = ""
+    client = getattr(connection, "client", None)
+    if client is not None:
+        peer_host = str(getattr(client, "host", "") or "")
+    if peer_host:
+        from .admin_security import _is_trusted_proxy
+
+        if _is_trusted_proxy(peer_host):
+            forwarded_proto = str(connection.headers.get("x-forwarded-proto", "")).split(",")[0].strip().lower()
     if forwarded_proto == "https":
         return True
     return str(getattr(connection.url, "scheme", "")).lower() == "https"
@@ -132,11 +142,30 @@ def generate_csrf_token() -> str:
 def verify_csrf_token(request: Request, form_csrf_token: str):
     """Verifies the CSRF token from the form against the one in the session."""
     session_csrf_token = request.session.get("csrf_token")
-    if not session_csrf_token or not secrets.compare_digest(session_csrf_token, form_csrf_token):
+    if not session_csrf_token or not form_csrf_token or not secrets.compare_digest(session_csrf_token, form_csrf_token):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="CSRF 令牌缺失或不匹配。"
         )
+
+
+def verify_same_origin_request(request: Request) -> None:
+    """校验浏览器请求来源与当前站点一致。
+
+    用于匿名写接口（如点赞/表态）的轻量 CSRF 防护：页面可能来自整页缓存而
+    没有会话令牌，但浏览器在跨站写请求中会携带 Origin/Referer，可据此拦截。
+    """
+    raw_source = str(request.headers.get("origin") or request.headers.get("referer") or "").strip()
+    if not raw_source:
+        return
+    parsed = urlparse(raw_source)
+    if not parsed.scheme or not parsed.netloc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="请求来源不合法")
+    request_host = str(request.headers.get("host") or "").strip().lower()
+    if not request_host:
+        request_host = str(getattr(request.url, "netloc", "") or "").strip().lower()
+    if parsed.netloc.lower() != request_host:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="请求来源不合法")
 
 
 def is_admin_user(user) -> bool:

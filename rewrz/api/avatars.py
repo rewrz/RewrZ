@@ -3,9 +3,11 @@ Avatar management API.
 """
 
 from io import BytesIO
+import logging
 import os
+from typing import Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image
 from sqlalchemy.orm import Session
@@ -14,11 +16,12 @@ from starlette.concurrency import run_in_threadpool
 from ..core.avatar import get_avatar_service
 from ..core.database import get_db
 from ..core.public_alias import resolve_public_display_name
-from ..core.security import get_current_user
+from ..core.security import get_current_user, verify_csrf_token
 from ..crud import user as crud_user
 from ..schemas import User, UserAvatarUpdate
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # 头像解码像素上限，避免超大头像文件在缩图前耗尽内存
 _AVATAR_MAX_PIXELS = 16_000_000
@@ -68,11 +71,14 @@ def _render_avatar_image(file_content: bytes, avatar_service, user_id: int, orig
 
 @router.post("/api/v1/users/{user_id}/avatar/upload")
 async def upload_user_avatar(
+    request: Request,
     user_id: int,
     avatar_file: UploadFile = File(...),
+    csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    verify_csrf_token(request, csrf_token or "")
     _ensure_avatar_permission(user_id, current_user)
 
     user = crud_user.get_user(db, user_id)
@@ -120,16 +126,20 @@ async def upload_user_avatar(
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Avatar upload failed: {exc}") from exc
+        logger.exception("头像上传处理失败: %s", exc)
+        raise HTTPException(status_code=500, detail="头像上传失败，请稍后重试") from exc
 
 
 @router.put("/api/v1/users/{user_id}/avatar/settings")
 def update_avatar_settings(
+    request: Request,
     user_id: int,
     avatar_settings: UserAvatarUpdate,
+    csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    verify_csrf_token(request, csrf_token or "")
     _ensure_avatar_permission(user_id, current_user)
 
     user = crud_user.get_user(db, user_id)
@@ -151,10 +161,13 @@ def update_avatar_settings(
 
 @router.delete("/api/v1/users/{user_id}/avatar")
 def delete_user_avatar(
+    request: Request,
     user_id: int,
+    csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    verify_csrf_token(request, csrf_token or "")
     _ensure_avatar_permission(user_id, current_user)
 
     user = crud_user.get_user(db, user_id)

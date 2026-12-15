@@ -107,8 +107,12 @@ def _fetch_avatar_to_cache(email_hash: str, remote_url: str, size: int) -> None:
         if _find_cached_avatar(email_hash, size):
             return
 
+        # 外链头像中转复用导入器的 SSRF 校验，避免配置或重定向把服务器引向内网
+        from ..core.data_manager import _assert_public_remote_url, _open_remote_media
+
+        _assert_public_remote_url(remote_url)
         request_obj = UrlRequest(remote_url, headers={"User-Agent": "RewrZ-Avatar-Cache/1.0"})
-        with urlopen(request_obj, timeout=_AVATAR_FETCH_TIMEOUT_SECONDS) as response:
+        with _open_remote_media(request_obj, timeout=_AVATAR_FETCH_TIMEOUT_SECONDS) as response:
             content_type = str(response.headers.get("Content-Type") or "").split(";")[0].strip().lower()
             if not content_type.startswith("image/"):
                 raise ValueError("头像响应不是图片")

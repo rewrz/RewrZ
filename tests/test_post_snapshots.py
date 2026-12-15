@@ -20,6 +20,7 @@ from sqlalchemy.orm import sessionmaker
 
 from rewrz import main as main_module
 from rewrz.api import posts as posts_api
+from rewrz.api import snapshots as snapshots_api
 from rewrz.core.database import get_db
 from rewrz.core.security import get_current_user
 from rewrz.crud import post as crud_post
@@ -39,6 +40,7 @@ def _build_client(test_db, monkeypatch) -> TestClient:
         main_module.register_admin_routes()
         main_module.ADMIN_ROUTES_REGISTERED = True
     monkeypatch.setattr(posts_api, "verify_csrf_token", lambda request, token: None)
+    monkeypatch.setattr(snapshots_api, "verify_csrf_token", lambda request, token: None)
     main_module.app.dependency_overrides[get_db] = lambda: test_db
     main_module.app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
         id=1,

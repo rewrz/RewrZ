@@ -202,7 +202,7 @@ class AntiSpamEngine:
                 layer=1
             )
         
-        # 时间戳检查（必须包含签名令牌，兼容旧版纯时间戳）
+        # 时间戳检查（必须包含签名令牌）
         if self.time_threshold > 0:
             if not form_timestamp:
                 return SpamCheckResult(
@@ -417,39 +417,29 @@ class AntiSpamEngine:
         ).hexdigest()
         return f"{timestamp}.{signature}"
 
-    def parse_form_timestamp(self, token: str) -> Optional[float]:
-        """
-        解析表单时间戳令牌。
+    def parse_form_timestamp(self, token) -> Optional[float]:
+        """解析表单签名时间戳令牌，只接受带 HMAC 签名的格式。
 
-        支持格式：
-        1. 新版签名令牌：<timestamp>.<hmac_sha256>
-        2. 旧版明文时间戳（向后兼容）
+        内部调用方直接传入数值时间戳时放行（HTTP 表单字段始终是字符串，
+        因此外部请求无法借此绕过签名校验）。
         """
+        if isinstance(token, (int, float)) and not isinstance(token, bool):
+            return float(token)
         value = str(token or "").strip()
-        if not value:
+        if not value or "." not in value:
             return None
 
-        # 旧版：纯时间戳（兼容历史页面）
-        if re.fullmatch(r"\d+(\.\d+)?", value):
-            try:
-                return float(value)
-            except (TypeError, ValueError):
-                return None
-
-        # 新版：签名令牌
-        if "." in value:
-            ts_part, signature = value.split(".", 1)
-            if ts_part.isdigit() and signature:
-                payload = f"{ts_part}:{self._FORM_TS_PURPOSE}".encode("utf-8")
-                expected = hmac.new(
-                    settings.SECRET_KEY.encode("utf-8"),
-                    payload,
-                    hashlib.sha256,
-                ).hexdigest()
-                if hmac.compare_digest(signature, expected):
-                    return float(ts_part)
-                return None
-
+        ts_part, signature = value.split(".", 1)
+        if not ts_part.isdigit() or not signature:
+            return None
+        payload = f"{ts_part}:{self._FORM_TS_PURPOSE}".encode("utf-8")
+        expected = hmac.new(
+            settings.SECRET_KEY.encode("utf-8"),
+            payload,
+            hashlib.sha256,
+        ).hexdigest()
+        if hmac.compare_digest(signature, expected):
+            return float(ts_part)
         return None
 
     def generate_form_token(self) -> str:

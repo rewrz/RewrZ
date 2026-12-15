@@ -121,6 +121,7 @@ class SettingBackedSchedulerStateStore:
             value_payload["tasks"] = tasks_payload
             payload["value"] = value_payload
 
+            # 合并为单次提交，避免任务状态写入放大 SQLite 写锁竞争
             if setting is None:
                 crud_setting.create_setting(
                     session,
@@ -131,6 +132,7 @@ class SettingBackedSchedulerStateStore:
                         category="system",
                         type="json",
                     ),
+                    auto_commit=False,
                 )
             else:
                 crud_setting.update_setting(
@@ -142,7 +144,19 @@ class SettingBackedSchedulerStateStore:
                         category="system",
                         type="json",
                     ),
+                    auto_commit=False,
                 )
+            session.commit()
+            from ..core.cache import cache_key_for_setting, clear_cache
+
+            clear_cache(cache_key_for_setting(self.setting_key))
+            crud_setting.invalidate_settings_batch_cache()
+        except Exception:
+            try:
+                session.rollback()
+            except Exception:
+                pass
+            raise
         finally:
             session.close()
 
@@ -266,14 +280,19 @@ class UnifiedTaskScheduler:
         logger.info("统一任务调度器已停止")
 
     async def _run_loop(self) -> None:
-        try:
-            while self._started:
+        while self._started:
+            try:
                 await self.tick()
                 await asyncio.sleep(self.poll_interval_seconds)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("统一任务调度器主循环异常退出")
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                # 单轮异常不能让整个调度器永久停摆，记录后退避重试
+                logger.exception("统一任务调度器主循环异常，将在下一轮重试")
+                try:
+                    await asyncio.sleep(min(self.poll_interval_seconds, 5))
+                except asyncio.CancelledError:
+                    raise
 
     async def tick(self, now: Optional[datetime] = None, *, run_inline: bool = False) -> None:
         current = now or self.now_provider()

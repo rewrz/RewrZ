@@ -108,7 +108,7 @@ class AdminPathGenerator:
         elif template == AdminPathTemplate.MIXED:
             # 混合模式：品牌名称 + 随机字符
             clean_brand = cls._clean_name(brand)
-            short_random = secrets.token_hex(2)  # 混合模式使用较短的随机字符
+            short_random = secrets.token_hex(4)  # 混合模式保留足够熵的随机字符
             return f"/{clean_brand}-admin_{short_random}"
             
         elif template == AdminPathTemplate.CUSTOM:

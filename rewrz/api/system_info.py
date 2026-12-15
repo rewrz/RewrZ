@@ -109,10 +109,12 @@ def get_system_info_api(
             "timestamp": __import__('datetime').datetime.now().isoformat()
         })
         
-    except Exception as e:
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("获取系统信息失败")
         return JSONResponse({
             "success": False,
-            "error": f"获取系统信息失败: {str(e)}",
+            "error": "获取系统信息失败，请稍后重试",
             "timestamp": __import__('datetime').datetime.now().isoformat()
         }, status_code=500)
 

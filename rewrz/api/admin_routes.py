@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import json
 from math import ceil
 from typing import List, Optional
@@ -778,7 +779,8 @@ def register_admin_primary_routes(
         categories = crud_category.get_categories(db)
         options_html = '<option value="">全部分类</option>'
         for category in categories:
-            options_html += f'<option value="{category.id}">{category.name}</option>'
+            safe_name = html.escape(str(category.name or ""), quote=True)
+            options_html += f'<option value="{int(category.id)}">{safe_name}</option>'
         return HTMLResponse(content=options_html)
 
     @app.get(f"{admin_path}/categories", response_class=HTMLResponse)

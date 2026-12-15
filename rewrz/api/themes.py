@@ -9,6 +9,7 @@
 """
 import json
 import os
+import re
 import logging
 from datetime import datetime, date
 from typing import Dict, Any, Optional, List
@@ -604,13 +605,73 @@ def load_custom_themes(db: Session) -> Dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+_THEME_VAR_NAME_RE = re.compile(r"^--[a-z0-9][a-z0-9-]{0,63}$")
+_THEME_VAR_VALUE_MAX_LENGTH = 200
+_THEME_VAR_FORBIDDEN_CHARS = frozenset(";{}<>\\")
+
+
+def sanitize_theme_variables(variables: Any) -> Dict[str, str]:
+    """白名单收敛主题 CSS 变量，防止通过内联 <style> 注入标签或额外声明。"""
+    if not isinstance(variables, dict):
+        return {}
+    sanitized: Dict[str, str] = {}
+    for raw_name, raw_value in variables.items():
+        name = str(raw_name or "").strip()
+        if not _THEME_VAR_NAME_RE.match(name):
+            continue
+        if isinstance(raw_value, bool):
+            continue
+        if isinstance(raw_value, (int, float)):
+            value = str(raw_value)
+        elif isinstance(raw_value, str):
+            value = raw_value.strip()
+        else:
+            continue
+        if not value or len(value) > _THEME_VAR_VALUE_MAX_LENGTH:
+            continue
+        if any(
+            char in _THEME_VAR_FORBIDDEN_CHARS or ord(char) < 0x20 or ord(char) == 0x7F
+            for char in value
+        ):
+            continue
+        sanitized[name] = value
+    return sanitized
+
+
+def _hex_color_luminance(color_value: Any) -> Optional[float]:
+    """计算十六进制颜色的相对亮度（0~1），非十六进制格式返回 None。"""
+    raw = str(color_value or "").strip()
+    match = re.fullmatch(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})", raw)
+    if not match:
+        return None
+    hex_value = match.group(1)
+    if len(hex_value) == 3:
+        hex_value = "".join(char * 2 for char in hex_value)
+    red = int(hex_value[0:2], 16)
+    green = int(hex_value[2:4], 16)
+    blue = int(hex_value[4:6], 16)
+    return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255.0
+
+
+def is_dark_theme_variables(variables: Any) -> bool:
+    """根据主题背景色亮度判断是否属于深色主题（覆盖内置与自定义主题）。"""
+    if not isinstance(variables, dict):
+        return False
+    for key in ("--color-background", "--color-card-bg"):
+        luminance = _hex_color_luminance(variables.get(key))
+        if luminance is not None:
+            return luminance < 0.45
+    return False
+
+
 def resolve_theme_variables(theme_name: str, custom_themes: Dict[str, Any]) -> Dict[str, Any]:
     if theme_name in DEFAULT_THEMES:
         return dict(DEFAULT_THEMES[theme_name]["variables"])
     if theme_name in custom_themes and isinstance(custom_themes[theme_name], dict):
         variables = custom_themes[theme_name].get("variables")
         if isinstance(variables, dict):
-            return dict(variables)
+            # 读取时同样过滤，兼容历史数据中可能残留的非法变量
+            return sanitize_theme_variables(variables)
     return dict(DEFAULT_THEMES["light"]["variables"])
 
 
@@ -671,10 +732,12 @@ def resolve_active_theme(
     background = dict(background) if isinstance(background, dict) else {"type": "none", "custom_url": None}
     background["effects"] = normalize_background_effects(background.get("effects"))
 
+    resolved_variables = resolve_theme_variables(resolved_theme, custom_themes)
     return {
         "theme_id": resolved_theme,
         "theme_source": theme_source,
-        "variables": resolve_theme_variables(resolved_theme, custom_themes),
+        "variables": resolved_variables,
+        "is_dark": is_dark_theme_variables(resolved_variables),
         "glass_intensity": glass_intensity,
         "background": background,
     }
@@ -1058,10 +1121,13 @@ def create_custom_theme(
     custom_themes_setting = crud_setting.get_setting(db, key="custom_themes")
     custom_themes = custom_themes_setting.value.get("value") if custom_themes_setting else {}
     
-    # 添加新主题
-    custom_themes[theme_name] = {
-        "name": theme_config.get("name", theme_name),
-        "variables": theme_config.get("variables", {}),
+    # 添加新主题：变量名与取值按白名单收敛，避免写入可执行脚本或额外 CSS 声明
+    normalized_theme_name = str(theme_name or "").strip()
+    if not normalized_theme_name or len(normalized_theme_name) > 64:
+        return JSONResponse({"success": False, "message": "主题标识不合法"}, status_code=400)
+    custom_themes[normalized_theme_name] = {
+        "name": str(theme_config.get("name", normalized_theme_name))[:64],
+        "variables": sanitize_theme_variables(theme_config.get("variables", {})),
         "created_at": datetime.now().isoformat()
     }
     
@@ -1170,6 +1236,7 @@ def get_current_theme(request: Request, db: Session = Depends(get_db)):
     return JSONResponse({
         "theme": resolved_theme["theme_id"],
         "theme_source": resolved_theme["theme_source"],
+        "is_dark": resolved_theme.get("is_dark", False),
         "background": resolved_theme["background"],
         "glass_intensity": resolved_theme["glass_intensity"],
         "variables": resolved_theme["variables"],
@@ -1185,9 +1252,9 @@ def theme_variables_css(request: Request, db: Session = Depends(get_db)):
     theme_response = get_current_theme(request, db)
     theme_data = json.loads(theme_response.body)
     
-    # 构建CSS内容
+    # 构建CSS内容：输出前再次按白名单收敛变量，避免历史脏数据进入样式表
     css_content = ":root {\n"
-    for var_name, var_value in theme_data["variables"].items():
+    for var_name, var_value in sanitize_theme_variables(theme_data.get("variables")).items():
         css_content += f"    {var_name}: {var_value};\n"
     css_content += "}\n"
     
@@ -1234,6 +1301,7 @@ def sync_theme_settings(request: Request, db: Session = Depends(get_db)):
     return JSONResponse({
         "theme": resolved_theme["theme_id"],
         "theme_source": resolved_theme["theme_source"],
+        "is_dark": resolved_theme.get("is_dark", False),
         "resolved_effects": resolved_effects,
         "homepage_mode": homepage_mode,
         "background": resolved_theme["background"],

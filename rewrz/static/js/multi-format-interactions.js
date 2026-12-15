@@ -868,6 +868,10 @@ class MultiFormatInteractions {
                 likeBtn.addEventListener('click', async () => {
                     const target = this.getReactionWidgetTarget(widget);
                     if (!target) return;
+                    if (likeBtn.dataset.pending === '1') return;
+                    likeBtn.dataset.pending = '1';
+                    likeBtn.disabled = true;
+                    likeBtn.setAttribute('aria-busy', 'true');
                     try {
                         const payload = await this.requestJson('/api/v1/reactions/like', {
                             method: 'POST',
@@ -886,6 +890,10 @@ class MultiFormatInteractions {
                         }
                     } catch (error) {
                         this.showToast(error.message || '点赞失败', 'error', 1300);
+                    } finally {
+                        likeBtn.dataset.pending = '0';
+                        likeBtn.disabled = false;
+                        likeBtn.removeAttribute('aria-busy');
                     }
                 });
             }
@@ -894,6 +902,10 @@ class MultiFormatInteractions {
                 btn.addEventListener('click', async () => {
                     const target = this.getReactionWidgetTarget(widget);
                     if (!target) return;
+                    if (btn.dataset.pending === '1') return;
+                    btn.dataset.pending = '1';
+                    btn.disabled = true;
+                    btn.setAttribute('aria-busy', 'true');
                     const reactionType = btn.dataset.reactionOption || null;
                     try {
                         const payload = await this.requestJson('/api/v1/reactions/react', {
@@ -913,6 +925,10 @@ class MultiFormatInteractions {
                         if (menu) this.closeReactionMenu(menu);
                     } catch (error) {
                         this.showToast(error.message || '表态失败', 'error', 1300);
+                    } finally {
+                        btn.dataset.pending = '0';
+                        btn.disabled = false;
+                        btn.removeAttribute('aria-busy');
                     }
                 });
             });
@@ -1484,10 +1500,15 @@ class MultiFormatInteractions {
         let activeLightbox = null;
         const closeLightbox = () => {
             if (!activeLightbox) return;
+            const previouslyFocused = activeLightbox.previouslyFocused;
             activeLightbox.modal.remove();
             document.removeEventListener('keydown', activeLightbox.onKeydown);
             activeLightbox = null;
             document.body.classList.remove('overflow-hidden');
+            // 关闭后把焦点还原到打开灯箱前的元素，避免键盘焦点丢失
+            if (previouslyFocused && typeof previouslyFocused.focus === 'function' && previouslyFocused.isConnected) {
+                previouslyFocused.focus({ preventScroll: true });
+            }
         };
 
         // 依据图片真实比例决定呈现方式：
@@ -1584,6 +1605,7 @@ class MultiFormatInteractions {
                 nextEl: modal.querySelector('[data-lightbox-next]'),
                 onKeydown: null,
                 pendingSrc: '',
+                previouslyFocused: document.activeElement,
             };
             state.imageEl.addEventListener('load', () => {
                 // 只有当前这张图加载完成才判定尺寸，避免快速连点菜单时用到上一张的比例
@@ -1633,12 +1655,29 @@ class MultiFormatInteractions {
                     move(-1);
                 } else if (event.key === 'ArrowRight') {
                     move(1);
+                } else if (event.key === 'Tab') {
+                    // 焦点限制在灯箱内循环，避免 Tab 跑到被遮罩的正文里
+                    const focusable = Array.from(
+                        modal.querySelectorAll('button, [href], [tabindex]:not([tabindex="-1"])')
+                    ).filter((node) => !node.disabled && node.offsetParent !== null);
+                    if (!focusable.length) return;
+                    const first = focusable[0];
+                    const last = focusable[focusable.length - 1];
+                    if (event.shiftKey && document.activeElement === first) {
+                        event.preventDefault();
+                        last.focus();
+                    } else if (!event.shiftKey && document.activeElement === last) {
+                        event.preventDefault();
+                        first.focus();
+                    }
                 }
             };
             document.addEventListener('keydown', state.onKeydown);
 
             activeLightbox = state;
             renderLightboxState(state);
+            const closeButton = modal.querySelector('[data-close-lightbox]');
+            if (closeButton) closeButton.focus({ preventScroll: true });
         };
 
         const scope = root && root.querySelectorAll ? root : document;
@@ -2005,6 +2044,8 @@ class MultiFormatInteractions {
                 ['INPUT', 'TEXTAREA', 'SELECT'].includes(tagName) ||
                 (event.target && event.target.isContentEditable);
             if (isTypingTarget) return;
+            // 组合键留给浏览器与站点快捷键，避免劫持 Ctrl/Cmd+K 等操作
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
 
             if (event.key === 'k') {
                 const firstMedia = document.querySelector('video, audio');
@@ -2029,6 +2070,9 @@ class MultiFormatInteractions {
     showToast(message, type = 'info', duration = 1800) {
         const toast = document.createElement('div');
         toast.className = `multi-format-toast multi-format-toast-${type}`;
+        toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+        toast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+        toast.setAttribute('aria-atomic', 'true');
         toast.textContent = message;
         toast.style.cssText = `
             position: fixed;
@@ -2038,20 +2082,23 @@ class MultiFormatInteractions {
             z-index: 100;
             padding: 0.6rem 1rem;
             border-radius: 999px;
-            color: #fff;
+            color: var(--color-text);
             font-size: 0.82rem;
             font-weight: 600;
-            background: rgba(15, 23, 42, 0.92);
-            box-shadow: 0 8px 25px rgba(2, 6, 23, 0.35);
+            background: color-mix(in srgb, var(--color-card-bg) 92%, var(--color-text) 8%);
+            border: 1px solid var(--color-border);
+            box-shadow: var(--ui-shadow-soft, 0 8px 25px color-mix(in srgb, var(--color-text) 18%, transparent));
             opacity: 0;
             transition: opacity 0.2s ease;
             pointer-events: none;
         `;
 
         if (type === 'error') {
-            toast.style.background = 'rgba(185, 28, 28, 0.95)';
+            toast.style.background = 'color-mix(in srgb, var(--color-card-bg) 82%, var(--color-error, #dc2626) 18%)';
+            toast.style.borderColor = 'color-mix(in srgb, var(--color-error, #dc2626) 55%, var(--color-border))';
         } else if (type === 'success') {
-            toast.style.background = 'rgba(22, 163, 74, 0.95)';
+            toast.style.background = 'color-mix(in srgb, var(--color-card-bg) 82%, var(--color-success, #16a34a) 18%)';
+            toast.style.borderColor = 'color-mix(in srgb, var(--color-success, #16a34a) 55%, var(--color-border))';
         }
 
         document.body.appendChild(toast);

@@ -9,15 +9,15 @@
 
 快照结构：{timestamp, editor_mode, content_markdown, content_html, restore_point}
 """
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from datetime import datetime
 import difflib
 
 from ..core.database import get_db
-from ..core.security import get_current_user, require_admin_user, is_admin_user
+from ..core.security import get_current_user, require_admin_user, is_admin_user, verify_csrf_token
 from ..core.template_filters import get_templates
 from ..core.time_utils import as_utc, format_site_time, utc_now, utc_now_naive
 from ..core.content_utils import (
@@ -100,12 +100,15 @@ def get_snapshot_content(
 
 @router.post("/api/v1/posts/{post_id}/snapshots/{snapshot_index}/restore")
 def restore_snapshot(
+    request: Request,
     post_id: int,
     snapshot_index: int,
+    csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin_user)
 ):
     """恢复到指定快照版本，并把当前正文保存为新的恢复点。"""
+    verify_csrf_token(request, csrf_token or "")
     db_post = _load_post_or_404(db, post_id)
     _ensure_snapshot_permission(db_post, current_user)
 
@@ -195,12 +198,15 @@ def compare_snapshot(
 
 @router.delete("/api/v1/posts/{post_id}/snapshots/{snapshot_index}")
 def delete_snapshot(
+    request: Request,
     post_id: int,
     snapshot_index: int,
+    csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin_user)
 ):
     """删除指定的历史快照。"""
+    verify_csrf_token(request, csrf_token or "")
     db_post = _load_post_or_404(db, post_id)
     _ensure_snapshot_permission(db_post, current_user)
 
@@ -220,12 +226,15 @@ def delete_snapshot(
 
 @router.post("/api/v1/posts/{post_id}/snapshots/batch-delete")
 def batch_delete_snapshots(
+    request: Request,
     post_id: int,
     indices: List[int] = Body(..., embed=True),
+    csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin_user)
 ):
     """批量删除指定的历史快照。"""
+    verify_csrf_token(request, csrf_token or "")
     db_post = _load_post_or_404(db, post_id)
     _ensure_snapshot_permission(db_post, current_user)
 
@@ -247,12 +256,15 @@ def batch_delete_snapshots(
 
 @router.post("/api/v1/posts/{post_id}/snapshots/cleanup")
 def cleanup_snapshots(
+    request: Request,
     post_id: int,
     keep_count: int = 3,
+    csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin_user)
 ):
     """只保留最新的 N 个快照。"""
+    verify_csrf_token(request, csrf_token or "")
     db_post = _load_post_or_404(db, post_id)
     _ensure_snapshot_permission(db_post, current_user)
 

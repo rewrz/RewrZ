@@ -492,11 +492,12 @@ body.homepage-immersive-collapsed .homepage-immersive-copy {
     // 文章卡片直接随页面渲染，不再用脚本把列表整体设为透明等待 IntersectionObserver：
     // 那样会在图片解码或主线程繁忙时留下整片空白，用户视觉上就是“白屏很久才出现文章”
     const gallerySlides = document.querySelectorAll('.hero-gallery-slide');
-    if (gallerySlides.length > 1) {
+    const carouselReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (gallerySlides.length > 1 && !carouselReducedMotion) {
         let current = 0;
         setInterval(() => {
-            // 离开首屏后停止轮播：全屏图层每次交叉淡入都会触发整屏混合，滚动到文章列表时容易造成卡顿
-            if (window.scrollY > window.innerHeight) {
+            // 离开首屏或页面不可见时停止轮播：避免整屏混合造成卡顿，也避免后台标签页空转
+            if (document.hidden || window.scrollY > window.innerHeight) {
                 return;
             }
             gallerySlides[current].classList.remove('is-active');

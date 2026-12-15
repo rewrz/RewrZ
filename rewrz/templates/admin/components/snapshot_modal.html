@@ -200,6 +200,11 @@
         });
     }
 
+    function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? (meta.getAttribute("content") || "") : "";
+    }
+
     async function compareSnapshot(snapshotIndex) {
         const snapshot = state.snapshots[snapshotIndex];
         if (!snapshot) return;
@@ -226,6 +231,7 @@
         const response = await fetch(`/api/v1/posts/${state.postId}/snapshots/${snapshotIndex}/restore`, {
             method: "POST",
             credentials: "same-origin",
+            headers: { "X-CSRF-Token": getCsrfToken() },
         });
         const result = await response.json();
         if (!response.ok) {
@@ -248,6 +254,7 @@
         const response = await fetch(`/api/v1/posts/${state.postId}/snapshots/${snapshotIndex}`, {
             method: "DELETE",
             credentials: "same-origin",
+            headers: { "X-CSRF-Token": getCsrfToken() },
         });
         const result = await response.json();
         if (!response.ok) {
@@ -271,7 +278,7 @@
         const response = await fetch(`/api/v1/posts/${state.postId}/snapshots/batch-delete`, {
             method: "POST",
             credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
             body: JSON.stringify({ indices: Array.from(state.selected) }),
         });
         const result = await response.json();

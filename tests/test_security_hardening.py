@@ -161,11 +161,21 @@ def _build_session_test_app() -> RequestAwareSessionMiddleware:
     return RequestAwareSessionMiddleware(app, secret_key="test-secret-key")
 
 
-def test_session_cookie_gets_secure_when_forwarded_proto_https():
+def test_session_cookie_gets_secure_when_forwarded_proto_https(monkeypatch):
+    # 仅可信代理转发的 X-Forwarded-Proto 会被采信
+    monkeypatch.setattr("rewrz.core.admin_security._is_trusted_proxy", lambda _host: True)
     client = TestClient(_build_session_test_app())
     response = client.get("/", headers={"X-Forwarded-Proto": "https"})
     assert response.status_code == 200
     assert "secure" in response.headers["set-cookie"].lower()
+
+
+def test_session_cookie_ignores_untrusted_forwarded_proto(monkeypatch):
+    monkeypatch.setattr("rewrz.core.admin_security._is_trusted_proxy", lambda _host: False)
+    client = TestClient(_build_session_test_app())
+    response = client.get("/", headers={"X-Forwarded-Proto": "https"})
+    assert response.status_code == 200
+    assert "secure" not in response.headers["set-cookie"].lower()
 
 
 def test_session_cookie_without_secure_on_plain_http():

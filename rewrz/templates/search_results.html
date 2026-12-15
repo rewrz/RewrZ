@@ -38,13 +38,18 @@
             >
                 <div class="flex flex-col gap-3 sm:flex-row">
                     <div class="relative flex-1">
+                        <label for="search-input" class="sr-only">搜索关键词</label>
                         <input type="text"
                                name="q"
                                value="{{ search_info.query }}"
                                placeholder="请输入搜索关键词..."
                                class="search-field w-full px-4 py-3"
                                autocomplete="off"
-                               id="search-input">
+                               id="search-input"
+                               role="combobox"
+                               aria-expanded="false"
+                               aria-controls="search-suggestions"
+                               aria-autocomplete="list">
                         <i class="fas fa-search search-field-icon" aria-hidden="true"></i>
                         <div id="search-suggestions" class="search-suggestions-panel absolute z-10 w-full hidden"></div>
                         <!-- 建议接口兜底提示 -->
@@ -61,8 +66,8 @@
                 <!-- 高级筛选 -->
                 <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
-                        <label class="search-filter-label mb-1 block text-xs font-medium">分类筛选</label>
-                        <select name="category" class="search-filter-field w-full px-3 py-2">
+                        <label for="search-filter-category" class="search-filter-label mb-1 block text-xs font-medium">分类筛选</label>
+                        <select id="search-filter-category" name="category" class="search-filter-field w-full px-3 py-2">
                             <option value="">所有分类</option>
                             {% for category in categories %}
                             <option value="{{ category.slug }}" {{ 'selected' if category.slug == search_info.category else '' }}>
@@ -73,8 +78,8 @@
                     </div>
 
                     <div>
-                        <label class="search-filter-label mb-1 block text-xs font-medium">标签筛选</label>
-                        <select name="tag" class="search-filter-field w-full px-3 py-2">
+                        <label for="search-filter-tag" class="search-filter-label mb-1 block text-xs font-medium">标签筛选</label>
+                        <select id="search-filter-tag" name="tag" class="search-filter-field w-full px-3 py-2">
                             <option value="">所有标签</option>
                             {% for tag in tags %}
                             <option value="{{ tag.slug }}" {{ 'selected' if tag.slug == search_info.tag else '' }}>
@@ -85,8 +90,8 @@
                     </div>
 
                     <div>
-                        <label class="search-filter-label mb-1 block text-xs font-medium">格式筛选</label>
-                        <select name="format" class="search-filter-field w-full px-3 py-2">
+                        <label for="search-filter-format" class="search-filter-label mb-1 block text-xs font-medium">格式筛选</label>
+                        <select id="search-filter-format" name="format" class="search-filter-field w-full px-3 py-2">
                             <option value="">所有格式</option>
                             {% for format in formats %}
                             <option value="{{ format.slug }}" {{ 'selected' if format.slug == search_info.format else '' }}>
@@ -130,6 +135,12 @@ const suggestionError = document.getElementById('suggestion-error');
 const searchForm = document.getElementById('search-form');
 const searchSubmitBtn = document.getElementById('search-submit-btn');
 let suggestionsTimeout;
+let activeSuggestionIndex = -1;
+let currentSuggestions = [];
+
+const setSuggestionsExpanded = (expanded) => {
+    if (searchInput) searchInput.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+};
 
 searchInput.addEventListener('input', function() {
     const query = this.value.trim();
@@ -152,6 +163,36 @@ searchInput.addEventListener('input', function() {
 searchInput.addEventListener('blur', function() {
     // 延迟隐藏，允许点击建议项
     setTimeout(hideSuggestions, 200);
+});
+
+searchInput.addEventListener('focus', function() {
+    if (currentSuggestions.length > 0) {
+        suggestionsContainer.classList.remove('hidden');
+        setSuggestionsExpanded(true);
+    }
+});
+
+searchInput.addEventListener('keydown', function(event) {
+    if (suggestionsContainer.classList.contains('hidden')) return;
+    const items = Array.from(suggestionsContainer.querySelectorAll('.search-suggestion-item'));
+    if (!items.length) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        activeSuggestionIndex = (activeSuggestionIndex + delta + items.length) % items.length;
+        items.forEach((item, index) => {
+            const isActive = index === activeSuggestionIndex;
+            item.classList.toggle('is-active', isActive);
+            item.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        });
+    } else if (event.key === 'Enter' && activeSuggestionIndex >= 0 && items[activeSuggestionIndex]) {
+        event.preventDefault();
+        const url = items[activeSuggestionIndex].dataset.url;
+        if (url) window.location.href = url;
+    } else if (event.key === 'Escape') {
+        event.preventDefault();
+        hideSuggestions();
+    }
 });
 
 // 筛选/排序切换后自动触发无刷新搜索
@@ -194,8 +235,10 @@ function showSuggestions(suggestions) {
         return;
     }
 
-    const html = suggestions.map(suggestion => `
-        <div class="search-suggestion-item" data-url="${suggestion.url}">
+    currentSuggestions = suggestions;
+    activeSuggestionIndex = -1;
+    const html = suggestions.map((suggestion, index) => `
+        <div class="search-suggestion-item" role="option" id="search-suggestion-${index}" aria-selected="false" data-url="${escapeHtml(suggestion.url || '')}">
             <div class="flex items-center">
                 <i class="fas fa-${getIcon(suggestion.type)} search-suggestion-icon mr-2"></i>
                 <span>${escapeHtml(suggestion.title)}</span>
@@ -204,7 +247,9 @@ function showSuggestions(suggestions) {
     `).join('');
 
     suggestionsContainer.innerHTML = html;
+    suggestionsContainer.setAttribute('role', 'listbox');
     suggestionsContainer.classList.remove('hidden');
+    setSuggestionsExpanded(true);
 
     // 添加点击事件
     suggestionsContainer.querySelectorAll('.search-suggestion-item').forEach(item => {
@@ -216,6 +261,12 @@ function showSuggestions(suggestions) {
 
 function hideSuggestions() {
     suggestionsContainer.classList.add('hidden');
+    setSuggestionsExpanded(false);
+    activeSuggestionIndex = -1;
+    suggestionsContainer.querySelectorAll('.search-suggestion-item').forEach((item) => {
+        item.classList.remove('is-active');
+        item.setAttribute('aria-selected', 'false');
+    });
 }
 
 function getIcon(type) {
@@ -306,6 +357,9 @@ function initSearchEnhancements() {
 }
 
 document.addEventListener('DOMContentLoaded', initSearchEnhancements);
+if (searchInput) {
+    searchInput.setAttribute('aria-controls', 'search-suggestions');
+}
 document.body.addEventListener('htmx:afterSwap', function(event) {
     const target = event.detail && event.detail.target ? event.detail.target : event.target;
     if (!target) return;

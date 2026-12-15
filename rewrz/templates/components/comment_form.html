@@ -108,6 +108,7 @@
                 </div>
                 <span class="comment-editor__count" id="comment-content-count" data-comment-count>0 字</span>
             </div>
+            <label for="content" class="sr-only">评论内容</label>
             <textarea
                 id="content"
                 name="content"
@@ -137,8 +138,11 @@
                 <img
                     data-captcha-image
                     data-src="/api/v1/captcha"
-                    alt="验证码"
+                    alt="验证码，点击刷新"
                     title="点击刷新"
+                    role="button"
+                    tabindex="0"
+                    aria-label="验证码，点击刷新"
                 >
             </div>
         </div>

@@ -183,6 +183,7 @@ class SiteShellController {
     this.themeLink = document.getElementById('theme-variables-link');
     this.hljsThemeLink = document.getElementById('hljs-theme-link');
     this.theme = this.root.dataset.currentTheme || this.body?.dataset.currentTheme || 'light';
+    this.themeIsDark = this.root.dataset.themeIsDark === 'true';
     this.effectBodyClass = this.body?.dataset.effectBodyClass || '';
     this.activeEffects = this.parseBodyEffects();
     this.themeCsrfToken = this.body?.dataset.themeCsrfToken || '';
@@ -230,6 +231,7 @@ class SiteShellController {
     this.bindBackToTop();
     this.bindVisibilitySync();
     this.bindProfileMotion();
+    this.bindHtmxFeedback();
     this.setupHighlighting();
     window.themeManager = {
       getCurrentTheme: () => this.theme,
@@ -374,11 +376,25 @@ class SiteShellController {
     this.themeLink.href = `/api/v1/theme/variables.css?theme=${encodeURIComponent(this.theme)}&v=${Date.now()}`;
   }
 
+  isDarkTheme(theme) {
+    const preset = THEME_VARIABLE_PRESETS[theme];
+    if (preset) {
+      const bg = String(preset['--color-background'] || '').replace('#', '');
+      if (/^[0-9a-fA-F]{6}$/.test(bg)) {
+        const red = parseInt(bg.slice(0, 2), 16);
+        const green = parseInt(bg.slice(2, 4), 16);
+        const blue = parseInt(bg.slice(4, 6), 16);
+        return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255 < 0.45;
+      }
+    }
+    return Boolean(this.themeIsDark);
+  }
+
   refreshHighlightTheme(theme = this.theme) {
     if (!this.hljsThemeLink) {
       return;
     }
-    const nextHref = DARK_MODE_THEMES.has(theme)
+    const nextHref = this.isDarkTheme(theme)
       ? this.hljsThemeLink.dataset.themeDark
       : this.hljsThemeLink.dataset.themeLight;
     if (nextHref) {
@@ -432,13 +448,16 @@ class SiteShellController {
       this.root.classList.remove(previousTheme);
       this.body?.classList.remove(previousTheme);
     }
+    const isDark = this.isDarkTheme(normalizedTheme);
+    this.themeIsDark = isDark;
+    this.root.dataset.themeIsDark = isDark ? 'true' : 'false';
     this.root.classList.remove(...AVAILABLE_THEMES);
     this.root.classList.add(normalizedTheme);
-    this.root.classList.toggle('dark', DARK_MODE_THEMES.has(normalizedTheme));
+    this.root.classList.toggle('dark', isDark);
     if (this.body) {
       this.body.classList.remove(...AVAILABLE_THEMES);
       this.body.classList.add(normalizedTheme);
-      this.body.classList.toggle('dark', DARK_MODE_THEMES.has(normalizedTheme));
+      this.body.classList.toggle('dark', isDark);
     }
 
     if (options.applyVariables !== false) {
@@ -625,6 +644,14 @@ class SiteShellController {
     const mobilePagesMenu = document.getElementById('mobile-pages-menu');
     const mobilePagesIcon = document.getElementById('mobile-pages-icon');
 
+    const closeMobileMenu = () => {
+      if (!mobileNavMenu || !menuIcon || mobileNavMenu.classList.contains('hidden')) return;
+      mobileNavMenu.classList.add('hidden');
+      menuIcon.classList.add('fa-bars');
+      menuIcon.classList.remove('fa-times');
+      mobileMenuToggle?.setAttribute('aria-expanded', 'false');
+    };
+
     mobileMenuToggle?.addEventListener('click', () => {
       if (!mobileNavMenu || !menuIcon) return;
       const isOpen = !mobileNavMenu.classList.contains('hidden');
@@ -635,12 +662,17 @@ class SiteShellController {
     });
 
     mobileNavMenu?.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => {
-        mobileNavMenu.classList.add('hidden');
-        menuIcon?.classList.add('fa-bars');
-        menuIcon?.classList.remove('fa-times');
-        mobileMenuToggle?.setAttribute('aria-expanded', 'false');
-      });
+      link.addEventListener('click', closeMobileMenu);
+    });
+
+    // 支持 ESC 与点击菜单外部收起移动端导航
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeMobileMenu();
+    });
+    document.addEventListener('click', (event) => {
+      if (!mobileNavMenu || mobileNavMenu.classList.contains('hidden')) return;
+      if (mobileNavMenu.contains(event.target) || mobileMenuToggle?.contains(event.target)) return;
+      closeMobileMenu();
     });
 
     mobilePagesToggle?.addEventListener('click', (event) => {
@@ -651,6 +683,65 @@ class SiteShellController {
       mobilePagesIcon.classList.toggle('fa-chevron-down', isOpen);
       mobilePagesIcon.classList.toggle('fa-chevron-up', !isOpen);
       mobilePagesToggle.setAttribute('aria-expanded', String(!isOpen));
+    });
+  }
+
+  bindHtmxFeedback() {
+    if (!this.body || this.body.dataset.htmxFeedbackBound === '1') return;
+    this.body.dataset.htmxFeedbackBound = '1';
+
+    const resolveRequestElement = (detail) => {
+      const elt = detail && detail.elt ? detail.elt : null;
+      if (!elt || !elt.closest) return elt;
+      return elt.closest('[hx-get], [hx-post], [hx-put], [hx-delete], [hx-patch]') || elt;
+    };
+
+    const setPending = (detail, pending) => {
+      const elt = resolveRequestElement(detail);
+      if (!elt || !elt.classList) return;
+      elt.classList.toggle('is-htmx-pending', pending);
+      if (pending) {
+        elt.setAttribute('aria-busy', 'true');
+      } else {
+        elt.removeAttribute('aria-busy');
+      }
+      // 仅禁用按钮类元素，避免禁用表单输入控件导致序列化丢字段
+      if (elt.tagName === 'BUTTON') {
+        elt.disabled = pending;
+      }
+    };
+
+    const markInfiniteLoaderFailed = (detail) => {
+      const elt = resolveRequestElement(detail);
+      const candidates = [elt, detail && detail.target];
+      const loader = candidates.find((node) => node && node.matches && node.matches('[data-infinite-loader]'));
+      if (!loader) return;
+      const retryUrl = loader.getAttribute('hx-get');
+      if (!retryUrl) return;
+      // 用一个全新的节点替换旧 loader，确保 htmx 会重新解析 click 触发条件
+      const retryNode = loader.cloneNode(false);
+      retryNode.removeAttribute('hx-trigger');
+      retryNode.setAttribute('hx-trigger', 'click');
+      retryNode.setAttribute('role', 'button');
+      retryNode.setAttribute('tabindex', '0');
+      retryNode.setAttribute('aria-label', '加载失败，点击重试');
+      retryNode.classList.add('is-htmx-error');
+      retryNode.innerHTML = '<div class="flex justify-center"><div class="inline-flex items-center rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-600 shadow-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"><i class="fas fa-rotate-right mr-2"></i>加载失败，点击重试</div></div>';
+      loader.replaceWith(retryNode);
+      if (window.htmx && typeof window.htmx.process === 'function') {
+        window.htmx.process(retryNode);
+      }
+    };
+
+    document.body.addEventListener('htmx:beforeRequest', (event) => setPending(event.detail, true));
+    document.body.addEventListener('htmx:afterRequest', (event) => setPending(event.detail, false));
+    document.body.addEventListener('htmx:responseError', (event) => {
+      setPending(event.detail, false);
+      markInfiniteLoaderFailed(event.detail);
+    });
+    document.body.addEventListener('htmx:sendError', (event) => {
+      setPending(event.detail, false);
+      markInfiniteLoaderFailed(event.detail);
     });
   }
 
@@ -727,6 +818,9 @@ class SiteShellController {
       if (!response.ok) return;
       const payload = await response.json();
 
+      if (typeof payload.is_dark === 'boolean') {
+        this.themeIsDark = payload.is_dark;
+      }
       if (payload.theme && payload.theme !== this.theme) {
         // 主题变量由服务端 variables.css 提供，这里不覆盖本地预设，
         // 否则自定义主题会被内置预设的配色打掉。

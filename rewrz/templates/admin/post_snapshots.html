@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ request.state.csrf_token }}">
     <title>文章快照 - {{ post.title }} - {{ request.state.site_title | default('RewrZ', true) }} 后台管理</title>
     <link rel="stylesheet" href="{{ static_asset(request, 'css/site-tailwind.css') }}">
     <script src="{{ static_asset(request, 'vendor/htmx/htmx.min.js') }}" defer></script>
@@ -305,7 +306,8 @@
             
             try {
                 const response = await fetch(`/api/v1/posts/${postId}/snapshots/${snapshotIndex}/restore`, {
-                    method: 'POST'
+                    method: 'POST',
+                    headers: { 'X-CSRF-Token': getCsrfToken() }
                 });
                 const data = await response.json();
                 
@@ -328,7 +330,8 @@
             
             try {
                 const response = await fetch(`/api/v1/posts/${postId}/snapshots/${snapshotIndex}`, {
-                    method: 'DELETE'
+                    method: 'DELETE',
+                    headers: { 'X-CSRF-Token': getCsrfToken() }
                 });
                 const data = await response.json();
                 
@@ -358,7 +361,8 @@
             
             try {
                 const response = await fetch(`/api/v1/posts/${postId}/snapshots/cleanup?keep_count=${parseInt(keepCount)}`, {
-                    method: 'POST'
+                    method: 'POST',
+                    headers: { 'X-CSRF-Token': getCsrfToken() }
                 });
                 const data = await response.json();
                 
@@ -384,6 +388,11 @@
         }
         
         // 工具函数
+        function getCsrfToken() {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            return meta ? (meta.getAttribute('content') || '') : '';
+        }
+
         function escapeHtml(text) {
             const div = document.createElement('div');
             div.textContent = text;

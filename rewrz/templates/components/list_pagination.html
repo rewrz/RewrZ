@@ -19,7 +19,7 @@
 
         {% for link in pagination.page_links %}
             {% if link.is_current %}
-            <span class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white">{{ link.page }}</span>
+            <span class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white" aria-current="page">{{ link.page }}</span>
             {% else %}
             <a
                 href="{{ link.url }}"

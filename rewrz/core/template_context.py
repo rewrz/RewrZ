@@ -213,13 +213,16 @@ def build_base_template_context(request: Request) -> dict:
     current_effect_scene = themes_api.normalize_effect_scene_name(getattr(request.state, "current_effect_scene", None))
     background_settings = getattr(request.state, "background_image_settings", {"type": "none", "custom_url": None}) or {"type": "none", "custom_url": None}
     glass_intensity = themes_api.normalize_glass_intensity(getattr(request.state, "glass_intensity", "medium"))
+    resolved_theme_variables = themes_api.resolve_theme_variables(current_theme, custom_themes)
     resolved_theme = {
         "theme_id": current_theme,
         "theme_source": getattr(request.state, "current_theme_source", "site_default"),
         "glass_intensity": glass_intensity,
         "background": background_settings,
         # 主题变量由服务端直接内联进 HTML，避免首屏再发一个阻塞请求去取 variables.css
-        "variables": themes_api.resolve_theme_variables(current_theme, custom_themes),
+        "variables": resolved_theme_variables,
+        # 自定义主题同样按背景亮度判断是否深色，保证 Tailwind dark: 变体与文字对比一致
+        "is_dark": themes_api.is_dark_theme_variables(resolved_theme_variables),
     }
     resolved_effects = {
         "scene": current_effect_scene,

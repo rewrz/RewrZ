@@ -3,8 +3,9 @@
 本模块提供文章相关的数据库操作功能，包括创建、读取、更新、删除文章。
 支持多重身份内容系统和版本快照功能。
 """
-from sqlalchemy.orm import Session, joinedload, defer
+from sqlalchemy.orm import Session, joinedload, defer, selectinload
 from sqlalchemy import select, func, delete, cast, Integer
+from sqlalchemy.exc import IntegrityError
 from cachetools import TTLCache
 import threading
 from ..models import Post, Format, Category, Tag, Comment
@@ -111,6 +112,10 @@ def _invalidate_public_caches() -> None:
     public_detail_cache.invalidate_public_detail_cache()
     crud_category.invalidate_category_post_counts_cache()
     invalidate_nav_pages_cache()
+    # 延迟导入避免与 blog_enhancements 模块形成循环依赖
+    from ..core import blog_enhancements
+
+    blog_enhancements.invalidate_public_enhancement_cache()
 
 
 def _normalize_post_type_value(post_type: Optional[str], *, allow_none: bool = False) -> Optional[str]:
@@ -294,13 +299,16 @@ def _ensure_intent_format(db: Session, intent_slug: str) -> Optional[Format]:
     if fmt is not None:
         return fmt
     try:
-        return crud_format.create_format(
-            db,
-            FormatCreate(name=INTENT_NAME_MAP.get(normalized_slug, normalized_slug), slug=normalized_slug),
-            auto_commit=False,
-        )
+        # 使用保存点只回滚本次格式插入，避免误伤同一事务里已创建的 Post 与关联
+        with db.begin_nested():
+            return crud_format.create_format(
+                db,
+                FormatCreate(name=INTENT_NAME_MAP.get(normalized_slug, normalized_slug), slug=normalized_slug),
+                auto_commit=False,
+            )
+    except IntegrityError:
+        return crud_format.get_format_by_slug(db, slug=normalized_slug)
     except Exception:
-        db.rollback()
         return crud_format.get_format_by_slug(db, slug=normalized_slug)
 
 
@@ -394,8 +402,8 @@ def get_posts(db: Session, skip: int = 0, limit: int = 100, status: Optional[str
                 query = query.filter(Post.status == status)
         if normalized_post_type:
             query = query.filter(Post.post_type == normalized_post_type)
-    # 默认按发布时间降序排列
-    query = query.order_by(Post.published_at.desc())
+    # 默认按发布时间降序排列，补 id 作为稳定 tiebreaker
+    query = query.order_by(Post.published_at.desc(), Post.id.desc())
     posts = db.execute(query.offset(skip).limit(limit)).unique().scalars().all()
     attach_post_views_metrics(db, posts)
     return posts
@@ -435,7 +443,7 @@ def get_posts_by_category(db: Session, category_id: int, skip: int = 0, limit: i
         .options(*public_list_load_options())
         .filter(Post.categories.any(id=category_id))
         .filter(*get_public_post_conditions())
-        .order_by(Post.published_at.desc())
+        .order_by(Post.published_at.desc(), Post.id.desc())
         .offset(skip)
         .limit(limit)
     ).unique().scalars().all()
@@ -462,7 +470,7 @@ def get_posts_by_format(
         query = query.filter(~Post.formats.any(id=excluded_id))
     posts = db.execute(
         query
-        .order_by(Post.published_at.desc())
+        .order_by(Post.published_at.desc(), Post.id.desc())
         .offset(skip)
         .limit(limit)
     ).unique().scalars().all()
@@ -477,7 +485,7 @@ def get_posts_by_tag(db: Session, tag_id: int, skip: int = 0, limit: int = 100):
         .options(*public_list_load_options())
         .filter(Post.tags.any(id=tag_id))
         .filter(*get_public_post_conditions())
-        .order_by(Post.published_at.desc())
+        .order_by(Post.published_at.desc(), Post.id.desc())
         .offset(skip)
         .limit(limit)
     ).unique().scalars().all()
@@ -527,8 +535,8 @@ def create_post(
 
     slug = base_slug
     i = 1
-    # 检查别名是否已存在，如果存在则添加数字后缀
-    while db.execute(select(Post).filter(Post.slug == slug)).scalar_one_or_none():
+    # 检查别名是否已存在，如果存在则添加数字后缀（只查 id，避免搬运整行正文）
+    while db.execute(select(Post.id).filter(Post.slug == slug)).scalar_one_or_none():
         slug = f"{base_slug}-{i}"
         i += 1
 
@@ -666,7 +674,7 @@ def update_post(db: Session, post_id: int, post: PostUpdate, tag_names: Optional
             base_slug = candidate or db_post.slug or f"post-{utc_now_naive().strftime('%Y%m%d%H%M%S')}"
             slug = base_slug
             i = 1
-            while db.execute(select(Post).filter(Post.slug == slug, Post.id != db_post.id)).scalar_one_or_none():
+            while db.execute(select(Post.id).filter(Post.slug == slug, Post.id != db_post.id)).scalar_one_or_none():
                 slug = f"{base_slug}-{i}"
                 i += 1
             db_post.slug = slug
@@ -1032,7 +1040,17 @@ def delete_posts_by_ids(db: Session, post_ids: List[int], author_id: Optional[in
     if not normalized_ids:
         return 0
 
-    query = select(Post).filter(Post.id.in_(normalized_ids))
+    query = (
+        select(Post)
+        .options(
+            selectinload(Post.tags),
+            defer(Post.content_markdown),
+            defer(Post.content_html),
+            defer(Post.version_snapshots),
+            defer(Post.media_attachment_summary),
+        )
+        .filter(Post.id.in_(normalized_ids))
+    )
     if author_id is not None:
         query = query.filter(Post.author_id == author_id)
 

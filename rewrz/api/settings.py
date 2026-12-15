@@ -459,7 +459,7 @@ async def update_admin_path(
                 "success": True, 
                 "new_path": new_path,
                 "restart_required": True,
-                "message": "后台路径已写入配置，请重启应用后使用新路径访问"
+                "message": "后台路径已写入配置，需重启应用后新路径才会生效；重启前旧路径仍可访问，请尽快重启"
             })
         else:
             return JSONResponse({"success": False, "error": ".env文件不存在"})
@@ -468,5 +468,7 @@ async def update_admin_path(
         return JSONResponse({"success": False, "error": str(e.detail)}, status_code=e.status_code)
     except json.JSONDecodeError:
         return JSONResponse({"success": False, "error": "无效的JSON数据"})
-    except Exception as e:
-        return JSONResponse({"success": False, "error": f"更新失败: {str(e)}"})
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("更新设置失败")
+        return JSONResponse({"success": False, "error": "更新失败，请稍后重试"})

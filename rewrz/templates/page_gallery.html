@@ -82,8 +82,8 @@
                 <h2>评论互动</h2>
                 <p>欢迎补充你的观点和建议。</p>
             </div>
-            <span id="comment-count-badge" data-count="{{ post.comments|length }}" class="exhibit-comments-count">
-                {{ (post.comments|length) | compact_number_cn }} 条
+            <span data-page-comment-count data-count="{{ post.comments|length }}" class="exhibit-comments-count">
+                <span data-comment-count-text>{{ (post.comments|length) | compact_number_cn }} 条</span>
             </span>
         </div>
         <div class="exhibit-comments-body">

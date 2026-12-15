@@ -38,14 +38,28 @@ def _parse_int_value(raw_value, default: int, *, minimum: int = 0, maximum: int 
 
 
 def _is_weak_secret_key(secret_key: str) -> bool:
+    raw = str(secret_key or "").strip()
+    lowered = raw.lower()
     weak_values = {
         "",
         "super-secret-default-key",
         "super-secret-default-key-change-in-production",
         "change-me",
         "please-change-me",
+        "please-set-a-random-secret-key-before-production",
     }
-    return str(secret_key or "").strip() in weak_values
+    if lowered in weak_values:
+        return True
+    # 常见占位文案即使长度足够也不能当作生产密钥，避免照抄 env.example 后被伪造令牌
+    weak_markers = (
+        "please-set",
+        "please-change",
+        "change-me",
+        "change-in-production",
+        "your-secret",
+        "placeholder",
+    )
+    return any(marker in lowered for marker in weak_markers)
 
 
 class DynamicSettings:

@@ -23,6 +23,7 @@ from ..core.security import (
     verify_csrf_token,
 )
 import hmac
+import logging
 from pydantic import BaseModel
 from typing import List, Optional
 from ..core.anti_spam import get_anti_spam_engine # 导入反垃圾引擎
@@ -54,6 +55,7 @@ from ..core.content_intents import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _build_comment_page_url(request: Request, post_obj) -> str:
@@ -245,13 +247,14 @@ async def create_comment_api(
     # 处理垃圾检测结果
     if spam_result.action in {"silent_drop", "block"}:
         # 静默丢弃：返回成功响应但不保存评论，也不写入解锁Cookie
-        print(f"垃圾评论被阻止: {spam_result.reason} (IP: {ip_address})")
+        logger.info("垃圾评论被阻止: %s (IP: %s)", spam_result.reason, ip_address)
         return HTMLResponse(
             content=(
                 "<div class='rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 "
                 "dark:border-emerald-800/60 dark:bg-emerald-900/20 dark:text-emerald-300'>评论提交成功。</div>"
             ),
-            status_code=200
+            status_code=200,
+            headers={"X-RewrZ-Comment-Status": "dropped"},
         )
 
     if spam_result.action == "too_fast":
@@ -307,6 +310,7 @@ async def create_comment_api(
     if admin_email:
         review_url = f"{request.url.scheme}://{request.url.netloc}{request.state.admin_path}/comments?status=pending"
         comment_preview = " ".join((content or "").strip().split())[:160]
+        # 后台任务自行建立短会话读取 SMTP 配置，不持有请求级数据库会话
         background_tasks.add_task(
             send_new_comment_notification,
             admin_email,
@@ -315,7 +319,6 @@ async def create_comment_api(
             resolved_author_email,
             comment_preview,
             review_url,
-            db=db,
         )
 
     # 已通过的回复异步通知被回复者（作者本人无需重复提醒）
@@ -335,12 +338,16 @@ async def create_comment_api(
             replier_name=resolved_author_name,
             reply_preview=reply_preview,
             comment_url=_build_comment_page_url(request, db_post),
-            db=db,
         )
     
     # 记录反垃圾检测日志
-    print(f"评论创建成功 - ID: {db_comment.id}, 状态: {comment_status}, "
-          f"垃圾概率: {spam_result.confidence:.2f}, 原因: {spam_result.reason}")
+    logger.info(
+        "评论创建成功 - ID: %s, 状态: %s, 垃圾概率: %.2f, 原因: %s",
+        db_comment.id,
+        comment_status,
+        spam_result.confidence,
+        spam_result.reason,
+    )
 
     # 为HTMX渲染新评论项
     templates = get_templates()
@@ -360,7 +367,8 @@ async def create_comment_api(
                 "<div class='rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700 "
                 "dark:border-amber-800/60 dark:bg-amber-900/20 dark:text-amber-300'>评论已提交，正在等待审核。</div>"
             ),
-            status_code=200
+            status_code=200,
+            headers={"X-RewrZ-Comment-Status": "pending"},
         )
         _set_comment_unlock_cookie(request, pending_response, post_id)
         return pending_response
@@ -375,7 +383,8 @@ async def create_comment_api(
             "post": db_post,
             "avatar_url": comment_avatar_url,
             "comment_depth": _resolve_new_comment_depth(db, parent_comment)
-        }
+        },
+        headers={"X-RewrZ-Comment-Status": "approved"},
     )
     _set_comment_unlock_cookie(request, approved_response, post_id)
     return approved_response

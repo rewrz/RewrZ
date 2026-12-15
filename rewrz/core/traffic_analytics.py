@@ -203,7 +203,8 @@ def end_request() -> None:
 
 def active_request_count() -> int:
     """当前正在处理的动态请求数，供空闲期内存整理判断负载。"""
-    return max(0, int(_ACTIVE_REQUESTS))
+    with _LOCK:
+        return max(0, int(_ACTIVE_REQUESTS))
 
 
 def buffer_stats() -> dict:

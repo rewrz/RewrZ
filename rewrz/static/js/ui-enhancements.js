@@ -103,7 +103,9 @@ class UIEnhancements {
         window.showNotification = (message, type = 'info', duration = 3000) => {
             const notification = document.createElement('div');
             notification.className = `notification notification-${type}`;
-            notification.setAttribute('role', 'status');
+            notification.setAttribute('role', type === 'error' ? 'alert' : 'status');
+            notification.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+            notification.setAttribute('aria-atomic', 'true');
             // 用文本节点承载消息，避免把调用方传入的内容当作 HTML 解析
             const content = document.createElement('div');
             content.className = 'notification-content';
@@ -125,18 +127,18 @@ class UIEnhancements {
                 border: 1px solid var(--color-border);
                 border-radius: 8px;
                 padding: 16px;
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                box-shadow: 0 4px 12px color-mix(in srgb, var(--color-text) 16%, transparent);
                 z-index: 1000;
                 min-width: 300px;
                 max-width: 400px;
             `;
 
-            // 语义强调色仅用于左侧提示条
+            // 语义强调色仅用于左侧提示条，优先复用主题语义变量
             const accentColors = {
-                success: '#10b981',
-                error: '#ef4444',
-                warning: '#f59e0b',
-                info: '#3b82f6',
+                success: 'var(--color-success, #16a34a)',
+                error: 'var(--color-error, #dc2626)',
+                warning: 'var(--color-warning, #d97706)',
+                info: 'var(--color-info, var(--color-primary))',
             };
             notification.style.borderLeftColor = accentColors[type] || accentColors.info;
             notification.style.borderLeftWidth = '4px';
@@ -175,11 +177,14 @@ class UIEnhancements {
     setupKeyboardNavigation() {
         document.addEventListener('keydown', (e) => {
             // Ctrl/Cmd + K 聚焦站内搜索框
-            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-                const searchInput = document.querySelector('.search-input');
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key || '').toLowerCase() === 'k') {
+                const searchInput = document.getElementById('site-search-input')
+                    || document.getElementById('search-input')
+                    || document.querySelector('.search-input');
                 if (searchInput) {
                     e.preventDefault();
                     searchInput.focus();
+                    if (typeof searchInput.select === 'function') searchInput.select();
                 }
             }
         });

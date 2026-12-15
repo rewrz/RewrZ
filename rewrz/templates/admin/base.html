@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ request.state.csrf_token }}">
     {% set admin_site_title = site_title | default(request.state.site_title, true) | default('RewrZ', true) %}
     {% set admin_title_text %}{% block title_text %}{{ self.page_title() | striptags | trim }}{% endblock %}{% endset %}
     <title>{% block title %}{% if admin_title_text | trim %}{{ admin_title_text | trim }} - {% endif %}{{ admin_site_title }} 后台管理{% endblock %}</title>
@@ -26,6 +27,10 @@
             {% for var_name, var_value in (request.state.theme_variables or {}).items() %}{{ var_name | safe }}:{{ var_value | safe }};{% endfor %}
         }
     </style>
+    <script>
+        // 按主题背景亮度决定是否启用 dark 变体，自定义深色主题同样生效
+        document.documentElement.classList.toggle('dark', {{ 'true' if request.state.theme_is_dark else 'false' }});
+    </script>
     <style>
         /* 后台返回顶部：固定在视口左下，避开右侧密集的表单与操作区 */
         .admin-back-to-top {
@@ -121,24 +126,24 @@
             transform: translateY(-4px);
         }
         .admin-toast-info {
-            border-color: #bfdbfe;
-            background: #eff6ff;
-            color: #1e3a8a;
+            border-color: color-mix(in srgb, var(--color-info, var(--color-primary)) 42%, var(--color-border));
+            background: color-mix(in srgb, var(--color-card-bg) 84%, var(--color-info, var(--color-primary)) 16%);
+            color: var(--color-text);
         }
         .admin-toast-success {
-            border-color: #bbf7d0;
-            background: #f0fdf4;
-            color: #166534;
+            border-color: color-mix(in srgb, var(--color-success) 42%, var(--color-border));
+            background: color-mix(in srgb, var(--color-card-bg) 84%, var(--color-success) 16%);
+            color: var(--color-text);
         }
         .admin-toast-warning {
-            border-color: #fde68a;
-            background: #fffbeb;
-            color: #92400e;
+            border-color: color-mix(in srgb, var(--color-warning) 42%, var(--color-border));
+            background: color-mix(in srgb, var(--color-card-bg) 84%, var(--color-warning) 16%);
+            color: var(--color-text);
         }
         .admin-toast-error {
-            border-color: #fecaca;
-            background: #fef2f2;
-            color: #991b1b;
+            border-color: color-mix(in srgb, var(--color-error) 42%, var(--color-border));
+            background: color-mix(in srgb, var(--color-card-bg) 84%, var(--color-error) 16%);
+            color: var(--color-text);
         }
         .admin-toast-message {
             flex: 1;
@@ -491,13 +496,14 @@
                 tone = 'default',
             } = payload;
 
+            const previousFocus = document.activeElement;
             const backdrop = document.createElement('div');
             backdrop.className = 'admin-confirm-backdrop';
             backdrop.innerHTML = `
-                <div class="admin-confirm-panel" role="dialog" aria-modal="true" aria-label="${title}">
+                <div class="admin-confirm-panel" role="dialog" aria-modal="true" aria-labelledby="admin-confirm-title">
                     <div class="admin-confirm-header">
                         <i class="fas fa-exclamation-circle ${tone === 'danger' ? 'text-red-600' : 'text-blue-600'}"></i>
-                        <span></span>
+                        <span id="admin-confirm-title"></span>
                     </div>
                     <div class="admin-confirm-message"></div>
                     <div class="admin-confirm-actions">
@@ -524,6 +530,10 @@
                 window.setTimeout(() => {
                     if (backdrop.parentElement) backdrop.remove();
                     confirmOpen = false;
+                    // 关闭后还原触发操作的焦点元素
+                    if (previousFocus && typeof previousFocus.focus === 'function' && previousFocus.isConnected) {
+                        previousFocus.focus({ preventScroll: true });
+                    }
                     resolve(result);
                     const next = confirmQueue.shift();
                     if (next) {
@@ -534,8 +544,36 @@
             };
 
             const onKeydown = (event) => {
-                if (event.key === 'Escape') cleanup(false);
-                if (event.key === 'Enter') cleanup(true);
+                if (event.key === 'Escape') {
+                    cleanup(false);
+                    return;
+                }
+                if (event.key === 'Enter') {
+                    // 只有提交/取消按钮获得焦点时才响应 Enter，避免任意位置误确认危险操作
+                    if (document.activeElement === submitButton) {
+                        event.preventDefault();
+                        cleanup(true);
+                    } else if (document.activeElement === cancelButton) {
+                        event.preventDefault();
+                        cleanup(false);
+                    }
+                    return;
+                }
+                if (event.key === 'Tab') {
+                    const focusable = Array.from(
+                        backdrop.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+                    );
+                    if (!focusable.length) return;
+                    const first = focusable[0];
+                    const last = focusable[focusable.length - 1];
+                    if (event.shiftKey && document.activeElement === first) {
+                        event.preventDefault();
+                        last.focus();
+                    } else if (!event.shiftKey && document.activeElement === last) {
+                        event.preventDefault();
+                        first.focus();
+                    }
+                }
             };
 
             cancelButton?.addEventListener('click', () => cleanup(false));
@@ -599,6 +637,9 @@
                 body.classList.remove(...ADMIN_THEME_NAMES);
                 root.classList.add(themeName);
                 body.classList.add(themeName);
+                const isDarkTheme = Boolean(config.is_dark);
+                root.classList.toggle('dark', isDarkTheme);
+                body.classList.toggle('dark', isDarkTheme);
 
                 body.className = body.className.replace(/atmosphere-\w+/g, '').trim();
                 const effectsBodyClasses = Array.isArray(config.resolved_effects?.body_classes)
@@ -643,9 +684,26 @@
             const closeSidebarBtn = document.getElementById('admin-sidebar-close');
             const getIsDesktop = () => window.innerWidth > 900;
 
-            const closeSidebar = () => sidebar?.classList.remove('is-open');
-            const openSidebar = () => sidebar?.classList.add('is-open');
+            // 移动端抽屉遮罩：打开时锁住背景滚动并支持 ESC 关闭
+            const sidebarBackdrop = document.createElement('div');
+            sidebarBackdrop.className = 'admin-sidebar-backdrop';
+            sidebarBackdrop.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(sidebarBackdrop);
+            const closeSidebar = () => {
+                sidebar?.classList.remove('is-open');
+                sidebarBackdrop.classList.remove('is-open');
+                document.body.classList.remove('overflow-hidden');
+            };
+            const openSidebar = () => {
+                sidebar?.classList.add('is-open');
+                sidebarBackdrop.classList.add('is-open');
+                document.body.classList.add('overflow-hidden');
+            };
             closeSidebarBtn?.addEventListener('click', closeSidebar);
+            sidebarBackdrop.addEventListener('click', closeSidebar);
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') closeSidebar();
+            });
 
             const setDesktopCollapsed = (collapsed, persist = true) => {
                 if (!shell) return;

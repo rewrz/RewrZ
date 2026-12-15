@@ -93,15 +93,15 @@
 
         <div class="mt-4 flex items-center justify-between gap-3 text-sm">
             <a href="{{ admin_path }}/forgot-password" class="inline-flex items-center gap-2 transition hover:opacity-90"
-               style="color: var(--color-primary);">
+               style="color: var(--login-link);">
                 <i class="fas fa-unlock-alt"></i>
                 <span>忘记密码</span>
             </a>
-            <span style="color: var(--color-text-muted);">支持通过邮箱自助找回</span>
+            <span style="color: var(--login-text-muted);">支持通过邮箱自助找回</span>
         </div>
 
         <!-- 底部信息 -->
-        <div class="mt-8 text-center text-xs" style="color: var(--color-text-muted);">
+        <div class="mt-8 text-center text-xs" style="color: var(--login-text-muted);">
             <p>&copy; <span id="current-year">{{ "now" | date("%Y") }}</span> {{ request.state.site_title | default('RewrZ', true) }}</p>
         </div>
     </div>

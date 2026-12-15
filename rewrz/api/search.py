@@ -33,9 +33,39 @@ from ..core.content_intents import (
     to_public_post_segment,
 )
 from ..models import Post, Category, Tag
+from ..core.admin_security import get_client_ip
+from ..core.rate_limit import SlidingWindowRateLimiter
+from sqlalchemy.orm import joinedload
 
 router = APIRouter()
 templates = get_templates()
+
+# 搜索是全文 ILIKE 重查询，按来源限流并限制关键词长度与分页大小
+MAX_SEARCH_QUERY_LENGTH = 80
+MAX_SEARCH_PER_PAGE = 50
+_SEARCH_RATE_LIMITER = SlidingWindowRateLimiter(limit=30, window_seconds=60)
+_SEARCH_SUGGESTION_RATE_LIMITER = SlidingWindowRateLimiter(limit=120, window_seconds=60)
+
+
+def _clamp_search_query(raw_query: Optional[str]) -> str:
+    return str(raw_query or "").strip()[:MAX_SEARCH_QUERY_LENGTH]
+
+
+def _clamp_search_pagination(page: Any, per_page: Any, default_per_page: int = 15) -> tuple[int, int]:
+    try:
+        safe_page = max(1, int(page or 1))
+    except (TypeError, ValueError):
+        safe_page = 1
+    try:
+        safe_per_page = int(per_page)
+    except (TypeError, ValueError):
+        safe_per_page = default_per_page
+    safe_per_page = max(1, min(MAX_SEARCH_PER_PAGE, safe_per_page))
+    return safe_page, safe_per_page
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _normalize_list_navigation_mode(raw_value: Any) -> str:
@@ -49,13 +79,29 @@ def _resolve_hidden_block_safe_post_ids(db: Session, tokens: List[str]) -> List[
 
     正文搜索默认只对不含隐藏块的文章生效，这些文章需要单独放行，
     避免隐藏块内的关键词让文章被搜出来，形成权限内容的存在性泄漏。
+    先按关键词在标题/摘要/正文中的命中情况预筛，避免每次搜索都把所有
+    含隐藏块文章的正文整列读进 Python。
     """
+    normalized_tokens = [str(token).strip().lower() for token in tokens if str(token).strip()]
+    if not normalized_tokens:
+        return []
+    token_filters = []
+    for token in normalized_tokens:
+        like = f"%{_escape_like(token)}%"
+        token_filters.append(
+            or_(
+                Post.title.ilike(like, escape="\\"),
+                Post.excerpt.ilike(like, escape="\\"),
+                Post.content_markdown.ilike(like, escape="\\"),
+                Post.content_html.ilike(like, escape="\\"),
+            )
+        )
     rows = db.execute(
         select(Post.id, Post.content_markdown)
         .where(*crud_post.get_public_post_conditions())
         .where(Post.content_markdown.ilike("%[hide]%"))
+        .where(and_(*token_filters))
     ).all()
-    normalized_tokens = [str(token).lower() for token in tokens]
     safe_ids: List[int] = []
     for post_id, content_markdown in rows:
         public_markdown = strip_hide_blocks(content_markdown or "").lower()
@@ -82,16 +128,14 @@ def search_page(
     
     支持全站搜索功能，包括文章、分类、标签等内容的搜索
     """
-    page = max(1, int(page or 1))
-
+    q = _clamp_search_query(q)
     # 获取搜索结果数量配置
     if per_page is None:
         search_results_limit_setting = crud_setting.get_setting(db, key="search_results_limit")
-        per_page = search_results_limit_setting.value.get("value") if search_results_limit_setting and search_results_limit_setting.value else 15
-    try:
-        per_page = max(1, min(100, int(per_page)))
-    except (TypeError, ValueError):
-        per_page = 15
+        raw_per_page = search_results_limit_setting.value.get("value") if search_results_limit_setting and search_results_limit_setting.value else 15
+    else:
+        raw_per_page = per_page
+    page, per_page = _clamp_search_pagination(page, raw_per_page, default_per_page=15)
 
     list_navigation_mode_setting = crud_setting.get_setting(db, key="list_navigation_mode")
     list_navigation_mode = _normalize_list_navigation_mode(
@@ -110,17 +154,21 @@ def search_page(
         "total_count": 0,
         "total_pages": 0,
         "list_navigation_mode": list_navigation_mode,
+        "rate_limited": False,
     }
     
-    if q and len(q.strip()) > 0:
-        # 执行搜索
-        search_result = perform_search(
-            db, q.strip(), category, tag, format, sort, page, per_page
-        )
-        results = search_result["results"]
-        total_count = search_result["total_count"]
-        search_info["total_count"] = total_count
-        search_info["total_pages"] = (total_count + per_page - 1) // per_page
+    if q:
+        if not _SEARCH_RATE_LIMITER.allow(get_client_ip(request)):
+            search_info["rate_limited"] = True
+        else:
+            # 执行搜索
+            search_result = perform_search(
+                db, q, category, tag, format, sort, page, per_page
+            )
+            results = search_result["results"]
+            total_count = search_result["total_count"]
+            search_info["total_count"] = total_count
+            search_info["total_pages"] = (total_count + per_page - 1) // per_page
     
     # 获取筛选选项
     categories = crud_category.get_categories(db)
@@ -158,6 +206,7 @@ def search_page(
 @router.get("/api/v1/search")
 @router.get("/api/search")
 def search_api(
+    request: Request,
     q: str = Query(..., description="搜索关键词"),
     category: Optional[str] = Query(None, description="分类筛选"),
     tag: Optional[str] = Query(None, description="标签筛选"),
@@ -172,11 +221,15 @@ def search_api(
     
     返回JSON格式的搜索结果，用于AJAX搜索
     """
+    q = _clamp_search_query(q)
     # 获取搜索结果数量配置
     if per_page is None:
         search_results_limit_setting = crud_setting.get_setting(db, key="search_results_limit")
-        per_page = search_results_limit_setting.value.get("value") if search_results_limit_setting and search_results_limit_setting.value else 15
-    if not q or len(q.strip()) == 0:
+        raw_per_page = search_results_limit_setting.value.get("value") if search_results_limit_setting and search_results_limit_setting.value else 15
+    else:
+        raw_per_page = per_page
+    page, per_page = _clamp_search_pagination(page, raw_per_page, default_per_page=15)
+    if not q:
         return JSONResponse({
             "results": [],
             "total_count": 0,
@@ -184,9 +237,21 @@ def search_api(
             "query": "",
             "message": "请输入搜索关键词"
         })
+    if not _SEARCH_RATE_LIMITER.allow(get_client_ip(request)):
+        return JSONResponse(
+            {
+                "results": [],
+                "total_count": 0,
+                "total_pages": 0,
+                "query": q,
+                "message": "搜索过于频繁，请稍后再试",
+            },
+            status_code=429,
+            headers={"Retry-After": "60"},
+        )
     
     search_result = perform_search(
-        db, q.strip(), category, tag, format, sort, page, per_page
+        db, q, category, tag, format, sort, page, per_page
     )
     
     # 转换结果为API格式
@@ -219,6 +284,7 @@ def search_api(
 @router.get("/api/v1/search/suggestions")
 @router.get("/api/search/suggestions")
 def search_suggestions(
+    request: Request,
     q: str = Query(..., description="搜索关键词"),
     limit: int = Query(5, description="建议数量"),
     db: Session = Depends(get_db)
@@ -228,15 +294,23 @@ def search_suggestions(
     
     提供搜索关键词的自动完成建议
     """
-    if not q or len(q.strip()) < 2:
+    q = _clamp_search_query(q)
+    try:
+        limit = max(1, min(10, int(limit or 5)))
+    except (TypeError, ValueError):
+        limit = 5
+    if len(q) < 2:
         return JSONResponse({"suggestions": []})
-    
+    if not _SEARCH_SUGGESTION_RATE_LIMITER.allow(get_client_ip(request)):
+        return JSONResponse({"suggestions": []}, status_code=429, headers={"Retry-After": "60"})
+
+    like_pattern = f"%{_escape_like(q)}%"
     suggestions = []
     
-    # 搜索匹配的文章标题
-    posts = db.query(Post).filter(
+    # 搜索匹配的文章标题（预加载格式，避免循环内逐条查询）
+    posts = db.query(Post).options(joinedload(Post.formats)).filter(
         *crud_post.get_public_post_conditions(),
-        Post.title.ilike(f"%{q}%"),
+        Post.title.ilike(like_pattern, escape="\\"),
     ).limit(limit).all()
     
     for post in posts:
@@ -251,7 +325,7 @@ def search_suggestions(
     # 搜索匹配的分类
     if len(suggestions) < limit:
         categories = db.query(Category).filter(
-            Category.name.ilike(f"%{q}%")
+            Category.name.ilike(like_pattern, escape="\\")
         ).limit(limit - len(suggestions)).all()
         
         for category in categories:
@@ -264,7 +338,7 @@ def search_suggestions(
     # 搜索匹配的标签
     if len(suggestions) < limit:
         tags = db.query(Tag).filter(
-            Tag.name.ilike(f"%{q}%")
+            Tag.name.ilike(like_pattern, escape="\\")
         ).limit(limit - len(suggestions)).all()
         
         for tag in tags:
@@ -303,6 +377,8 @@ def perform_search(
         包含搜索结果和统计信息的字典
     """
     # 构建基础查询
+    query = _clamp_search_query(query)
+    page, per_page = _clamp_search_pagination(page, per_page, default_per_page=10)
     base_query = db.query(Post).filter(*crud_post.get_public_post_conditions())
     
     # 多关键词分词（支持空格与中文连续字符），示例："python 入门 教程" 或 "中文分词测试"
@@ -362,11 +438,11 @@ def perform_search(
         if format_obj:
             base_query = base_query.filter(Post.formats.contains(format_obj))
     
-    # 排序
+    # 排序（补 id 作为稳定 tiebreaker，避免同时间内容分页重复或漏项）
     if sort == "date":
-        base_query = base_query.order_by(desc(Post.published_at))
+        base_query = base_query.order_by(desc(Post.published_at), desc(Post.id))
     elif sort == "title":
-        base_query = base_query.order_by(Post.title)
+        base_query = base_query.order_by(Post.title, desc(Post.id))
     else:  # relevance 加权：标题 > 摘要 > 正文
         score_expr = None
         TITLE_W, EXCERPT_W, CONTENT_W = 3, 2, 1
@@ -379,8 +455,8 @@ def perform_search(
                 case((and_(content_visibility_condition, Post.content_markdown.ilike(like)), CONTENT_W), else_=0)
             )
             score_expr = part if score_expr is None else (score_expr + part)
-        # 降序按分数、其次按发布时间
-        base_query = base_query.order_by(desc(score_expr), desc(Post.published_at))
+        # 降序按分数、其次按发布时间与 id
+        base_query = base_query.order_by(desc(score_expr), desc(Post.published_at), desc(Post.id))
     
     # 计算总数
     total_count = base_query.count()

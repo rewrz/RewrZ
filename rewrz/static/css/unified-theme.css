@@ -41,6 +41,11 @@
     --color-accent: color-mix(in srgb, var(--color-primary) 52%, #f59e0b);
     --color-accent-light: color-mix(in srgb, var(--color-primary) 32%, white 68%);
     --color-accent-dark: color-mix(in srgb, var(--color-primary-hover) 56%, black 44%);
+    /* 语义状态色：供提示条、表单反馈等统一取用，不直接写死色值 */
+    --color-success: #16a34a;
+    --color-error: #dc2626;
+    --color-warning: #d97706;
+    --color-info: var(--color-primary);
     --gradient-primary: linear-gradient(135deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 56%, var(--color-secondary)));
     --gradient-text: linear-gradient(135deg, var(--color-text), color-mix(in srgb, var(--color-primary) 34%, var(--color-text) 66%));
     --color-primary-rgb: 99, 102, 241;
@@ -2175,23 +2180,27 @@ img.img-load-failed {
 }
 
 .admin-toast-success {
-    background: linear-gradient(135deg, #f0fdf4, #dcfce7) !important;
-    border-left: 4px solid #10b981 !important;
+    background: color-mix(in srgb, var(--color-card-bg) 84%, var(--color-success) 16%);
+    border-left: 4px solid var(--color-success);
+    color: var(--color-text);
 }
 
 .admin-toast-error {
-    background: linear-gradient(135deg, #fef2f2, #fecaca) !important;
-    border-left: 4px solid #ef4444 !important;
+    background: color-mix(in srgb, var(--color-card-bg) 84%, var(--color-error) 16%);
+    border-left: 4px solid var(--color-error);
+    color: var(--color-text);
 }
 
 .admin-toast-warning {
-    background: linear-gradient(135deg, #fffbeb, #fef3c7) !important;
-    border-left: 4px solid #f59e0b !important;
+    background: color-mix(in srgb, var(--color-card-bg) 84%, var(--color-warning) 16%);
+    border-left: 4px solid var(--color-warning);
+    color: var(--color-text);
 }
 
 .admin-toast-info {
-    background: linear-gradient(135deg, #eff6ff, #dbeafe) !important;
-    border-left: 4px solid #3b82f6 !important;
+    background: color-mix(in srgb, var(--color-card-bg) 84%, var(--color-info) 16%);
+    border-left: 4px solid var(--color-info);
+    color: var(--color-text);
 }
 
 /* 后台确认弹窗增强 */
@@ -2199,6 +2208,28 @@ img.img-load-failed {
     border-radius: var(--ui-radius-xl) !important;
     overflow: hidden;
     border: 1px solid color-mix(in srgb, var(--color-primary) 20%, var(--color-border)) !important;
+}
+
+/* HTMX 请求进行中状态：给触发元素明确反馈并避免重复点击 */
+.is-htmx-pending {
+    cursor: progress;
+    opacity: 0.72;
+}
+
+/* 后台移动端抽屉遮罩 */
+.admin-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    background: color-mix(in srgb, var(--color-text) 38%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--anime-fast) ease;
+}
+
+.admin-sidebar-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
 }
 
 .admin-confirm-panel::before {
@@ -3425,7 +3456,8 @@ body.site-shell .search-suggestion-item {
     transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-body.site-shell .search-suggestion-item:hover {
+body.site-shell .search-suggestion-item:hover,
+body.site-shell .search-suggestion-item.is-active {
     background: color-mix(in srgb, var(--color-primary) 10%, transparent);
     color: color-mix(in srgb, var(--color-primary) 72%, var(--color-text) 28%);
 }
@@ -6349,11 +6381,11 @@ body.site-shell .page-comments-panel {
     color: var(--color-text);
 }
 
-/* 移动端悬浮评论条 */
+/* 移动端悬浮评论条：上移避开右下角返回顶部按钮与底部安全区 */
 .comments-party__float {
     position: fixed;
     right: 1rem;
-    bottom: 1.15rem;
+    bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px));
     z-index: 60;
     display: none;
     align-items: center;

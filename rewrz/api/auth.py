@@ -32,6 +32,7 @@ from ..core.admin_security import (
     record_login_attempt,
     remember_user_ip,
 )
+from ..core.rate_limit import SlidingWindowRateLimiter
 from ..core.notification_email import (
     is_email_delivery_configured,
     send_new_ip_login_alert,
@@ -47,6 +48,9 @@ templates = get_templates()
 
 PASSWORD_RESET_EXPIRE_MINUTES = 30
 PASSWORD_RESET_REQUEST_INTERVAL_SECONDS = 60
+# 密码找回按来源与目标双维度限流，避免被用来对任意邮箱发起邮件轰炸
+_PASSWORD_RESET_IP_RATE_LIMITER = SlidingWindowRateLimiter(limit=10, window_seconds=600)
+_PASSWORD_RESET_ACCOUNT_RATE_LIMITER = SlidingWindowRateLimiter(limit=3, window_seconds=600)
 
 
 def _hash_password_reset_token(raw_token: str) -> str:
@@ -185,6 +189,17 @@ def submit_forgot_password(
     user = _resolve_password_reset_user(db, normalized_identifier)
     delivery_note = _build_password_reset_delivery_note() if is_email_delivery_configured(db) else _build_password_reset_debug_note()
     now = datetime.now(timezone.utc)
+
+    # 按来源与目标账号双维度限流；超限时仍返回统一受理文案，不暴露账号是否存在
+    client_ip = get_client_ip(request)
+    account_key = normalized_identifier.lower()
+    if not _PASSWORD_RESET_IP_RATE_LIMITER.allow(client_ip) or not _PASSWORD_RESET_ACCOUNT_RATE_LIMITER.allow(account_key):
+        return _render_password_reset_request_page(
+            request,
+            admin_path=admin_path,
+            error_message="请求过于频繁，请稍后再试。",
+            status_code=429,
+        )
 
     if user is not None and bool(getattr(user, "is_active", False)) and str(getattr(user, "email", "") or "").strip():
         last_sent_at = _normalize_utc_datetime(getattr(user, "password_reset_sent_at", None))

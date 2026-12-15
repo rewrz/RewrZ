@@ -5,10 +5,13 @@ from sqlalchemy.orm import Session
 from typing import Optional, List, Dict, Any, Deque, Tuple
 from datetime import datetime
 import json
+import logging
 import threading
 import time
 from collections import defaultdict, deque
 from urllib.parse import urlsplit
+
+logger = logging.getLogger(__name__)
 
 from ..core.admin_path import get_admin_path
 from ..core.database import get_db
@@ -998,10 +1001,17 @@ def inline_update_post_api(
     }
 
 @router.delete(f"{ADMIN_PATH}/api/v1/posts/{{post_id}}")
-def delete_post_api(post_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin_user)):
+def delete_post_api(
+    request: Request,
+    post_id: int,
+    csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin_user),
+):
     """
     删除文章的API端点
     """
+    verify_csrf_token(request, csrf_token or "")
     db_post = crud_post.get_post(db, post_id=post_id)
     if not db_post:
         raise HTTPException(status_code=404, detail="Post not found")
@@ -1046,7 +1056,8 @@ def batch_publish_posts(
     except HTTPException as e:
         return JSONResponse(status_code=e.status_code, content={"success": False, "error": e.detail})
     except Exception as e:
-        return JSONResponse(status_code=500, content={"success": False, "error": f"批量发布失败: {str(e)}"})
+        logger.exception("批量发布文章失败")
+        return JSONResponse(status_code=500, content={"success": False, "error": "批量发布失败，请稍后重试"})
 
 @router.post(f"{ADMIN_PATH}/api/v1/posts/batch-draft", response_model=dict)
 def batch_draft_posts(
@@ -1082,7 +1093,8 @@ def batch_draft_posts(
     except HTTPException as e:
         return JSONResponse(status_code=e.status_code, content={"success": False, "error": e.detail})
     except Exception as e:
-        return JSONResponse(status_code=500, content={"success": False, "error": f"批量移至草稿失败: {str(e)}"})
+        logger.exception("批量移至草稿失败")
+        return JSONResponse(status_code=500, content={"success": False, "error": "批量移至草稿失败，请稍后重试"})
 
 @router.post(f"{ADMIN_PATH}/api/v1/posts/batch-delete", response_model=dict)
 def batch_delete_posts(
@@ -1117,7 +1129,8 @@ def batch_delete_posts(
     except HTTPException as e:
         return JSONResponse(status_code=e.status_code, content={"success": False, "error": e.detail})
     except Exception as e:
-        return JSONResponse(status_code=500, content={"success": False, "error": f"批量删除失败: {str(e)}"})
+        logger.exception("批量删除文章失败")
+        return JSONResponse(status_code=500, content={"success": False, "error": "批量删除失败，请稍后重试"})
 
 
 @router.post(f"{ADMIN_PATH}/api/v1/posts/batch-clear-snapshots", response_model=dict)
@@ -1158,7 +1171,8 @@ def batch_clear_post_snapshots(
         return JSONResponse(status_code=e.status_code, content={"success": False, "error": e.detail})
     except Exception as e:
         db.rollback()
-        return JSONResponse(status_code=500, content={"success": False, "error": f"清空快照失败: {str(e)}"})
+        logger.exception("清空历史快照失败")
+        return JSONResponse(status_code=500, content={"success": False, "error": "清空快照失败，请稍后重试"})
 
 @router.get(f"{ADMIN_PATH}/api/v1/posts/{{post_id}}/cover", response_model=dict)
 def get_post_cover_api(

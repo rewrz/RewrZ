@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ error_title or ('错误 - ' ~ status_code) }} - {{ site_title }}</title>
     <link rel="stylesheet" href="{{ static_asset(request, 'vendor/font-awesome/css/all.min.css') }}">
+    <style id="error-theme-variables-inline">
+        :root {
+            {% for var_name, var_value in (request.state.theme_variables or {}).items() %}{{ var_name | safe }}:{{ var_value | safe }};{% endfor %}
+        }
+    </style>
     <link rel="stylesheet" href="{{ static_asset(request, 'css/error-pages.css') }}">
 </head>
 <body>

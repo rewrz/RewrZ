@@ -188,6 +188,9 @@ function showDetailToast(message, type = 'info', duration = 1400) {
 
     const toast = document.createElement('div');
     toast.className = `multi-format-toast multi-format-toast-${type}`;
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    toast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+    toast.setAttribute('aria-atomic', 'true');
     toast.textContent = message;
     toast.style.cssText = `
         position: fixed;
@@ -197,20 +200,23 @@ function showDetailToast(message, type = 'info', duration = 1400) {
         z-index: 100;
         padding: 0.6rem 1rem;
         border-radius: 999px;
-        color: #fff;
+        color: var(--color-text);
         font-size: 0.82rem;
         font-weight: 600;
-        background: rgba(15, 23, 42, 0.92);
-        box-shadow: 0 8px 25px rgba(2, 6, 23, 0.35);
+        background: color-mix(in srgb, var(--color-card-bg) 92%, var(--color-text) 8%);
+        border: 1px solid var(--color-border);
+        box-shadow: 0 8px 25px color-mix(in srgb, var(--color-text) 18%, transparent);
         opacity: 0;
         transition: opacity 0.2s ease;
         pointer-events: none;
     `;
 
     if (type === 'error') {
-        toast.style.background = 'rgba(185, 28, 28, 0.95)';
+        toast.style.background = 'color-mix(in srgb, var(--color-card-bg) 82%, var(--color-error, #dc2626) 18%)';
+        toast.style.borderColor = 'color-mix(in srgb, var(--color-error, #dc2626) 55%, var(--color-border))';
     } else if (type === 'success') {
-        toast.style.background = 'rgba(22, 163, 74, 0.95)';
+        toast.style.background = 'color-mix(in srgb, var(--color-card-bg) 82%, var(--color-success, #16a34a) 18%)';
+        toast.style.borderColor = 'color-mix(in srgb, var(--color-success, #16a34a) 55%, var(--color-border))';
     }
 
     document.body.appendChild(toast);

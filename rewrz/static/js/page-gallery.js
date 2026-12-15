@@ -126,6 +126,7 @@
     const lightboxCount = lightbox.querySelector('.exhibit-lightbox-count');
     const closeButton = lightbox.querySelector('[data-exhibit-close]');
     let currentIndex = 0;
+    let previouslyFocused = null;
 
     function renderLightbox(index) {
         currentIndex = (index + figures.length) % figures.length;
@@ -141,6 +142,7 @@
     }
 
     function openLightbox(index) {
+        previouslyFocused = document.activeElement;
         renderLightbox(index);
         lightbox.classList.add('is-open');
         lightbox.setAttribute('aria-hidden', 'false');
@@ -152,6 +154,11 @@
         lightbox.classList.remove('is-open');
         lightbox.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('exhibit-lock');
+        // 关闭后还原焦点到打开前的元素
+        if (previouslyFocused && typeof previouslyFocused.focus === 'function' && previouslyFocused.isConnected) {
+            previouslyFocused.focus({ preventScroll: true });
+        }
+        previouslyFocused = null;
     }
 
     figures.forEach(({ figure }, index) => {
@@ -190,6 +197,20 @@
             renderLightbox(currentIndex - 1);
         } else if (event.key === 'ArrowRight') {
             renderLightbox(currentIndex + 1);
+        } else if (event.key === 'Tab') {
+            const focusable = Array.from(
+                lightbox.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')
+            ).filter((node) => node.offsetParent !== null);
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
         }
     });
 })();

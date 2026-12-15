@@ -25,10 +25,10 @@
     <!-- 归档模式切换 -->
     <div class="flex justify-center mb-8">
         <div class="bg-gray-100 dark:bg-gray-800 rounded-lg p-1 flex">
-            <button id="yearly-mode" class="archive-mode-btn active px-4 py-2 rounded-md text-sm font-medium transition-all">
+            <button id="yearly-mode" class="archive-mode-btn active px-4 py-2 rounded-md text-sm font-medium transition-all" aria-pressed="true">
                 <i class="fas fa-calendar-alt mr-2"></i>按年归档
             </button>
-            <button id="monthly-mode" class="archive-mode-btn px-4 py-2 rounded-md text-sm font-medium transition-all">
+            <button id="monthly-mode" class="archive-mode-btn px-4 py-2 rounded-md text-sm font-medium transition-all" aria-pressed="false">
                 <i class="fas fa-calendar mr-2"></i>按月归档
             </button>
         </div>
@@ -358,26 +358,30 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     function switchMode(mode) {
-        // 更新按钮状态
+        const normalizedMode = mode === 'monthly' ? 'monthly' : 'yearly';
+        // 更新按钮状态与无障碍按下态
         document.querySelectorAll('.archive-mode-btn').forEach(btn => {
-            btn.classList.remove('active');
+            const isActive = btn === (normalizedMode === 'yearly' ? yearlyBtn : monthlyBtn);
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
         });
         
         // 更新视图显示
-        if (mode === 'yearly') {
-            yearlyBtn.classList.add('active');
+        if (normalizedMode === 'yearly') {
             yearlyView.classList.remove('hidden');
             monthlyView.classList.add('hidden');
-            localStorage.setItem('archive_mode', 'yearly');
         } else {
-            monthlyBtn.classList.add('active');
             monthlyView.classList.remove('hidden');
             yearlyView.classList.add('hidden');
-            localStorage.setItem('archive_mode', 'monthly');
+        }
+        try {
+            localStorage.setItem('archive_mode', normalizedMode);
+        } catch (_) {
+            // 隐私模式下写入失败时静默忽略
         }
 
         if (window.htmx && typeof window.htmx.process === 'function') {
-            window.htmx.process(mode === 'yearly' ? yearlyView : monthlyView);
+            window.htmx.process(normalizedMode === 'yearly' ? yearlyView : monthlyView);
         }
         reconcileArchiveTimeline();
     }
@@ -390,8 +394,13 @@ document.addEventListener('DOMContentLoaded', function() {
         reconcileArchiveTimeline();
     });
     
-    // 恢复用户偏好
-    const savedMode = localStorage.getItem('archive_mode') || 'yearly';
+    // 恢复用户偏好（localStorage 不可用时回退按年归档）
+    let savedMode = 'yearly';
+    try {
+        savedMode = localStorage.getItem('archive_mode') || 'yearly';
+    } catch (_) {
+        savedMode = 'yearly';
+    }
     switchMode(savedMode);
 });
 </script>
@@ -399,11 +408,7 @@ document.addEventListener('DOMContentLoaded', function() {
 <!-- 样式 -->
 <style>
 .archive-mode-btn {
-    color: #4b5563; /* Corresponds to text-gray-600 */
-}
-
-.dark .archive-mode-btn {
-    color: #d1d5db; /* Corresponds to dark:text-gray-300 */
+    color: var(--color-text-light);
 }
 
 .archive-mode-btn.active {
@@ -414,17 +419,8 @@ document.addEventListener('DOMContentLoaded', function() {
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow); /* Corresponds to shadow-sm */
 }
 
-.dark .archive-mode-btn.active {
-    background-color: color-mix(in srgb, var(--color-card-bg) 90%, transparent);
-    color: color-mix(in srgb, var(--color-primary) 68%, var(--color-text) 32%);
-}
-
 .archive-mode-btn:hover:not(.active) {
-    color: #111827; /* Corresponds to text-gray-900 */
-}
-
-.dark .archive-mode-btn:hover:not(.active) {
-    color: #ffffff; /* Corresponds to dark:text-white */
+    color: var(--color-text);
 }
 
 .archive-timeline-node i {
