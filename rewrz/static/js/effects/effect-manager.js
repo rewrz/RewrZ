@@ -1,4 +1,210 @@
 /**
+ * 特效主题工具
+ * 所有画布特效统一从动态主题变量取色，避免写死颜色导致切换主题后特效不协调。
+ */
+window.EffectTheme = (() => {
+    const CACHE_TTL_MS = 1000;
+    const COLOR_VARS = {
+        text: '--color-text',
+        textLight: '--color-text-light',
+        textMuted: '--color-text-muted',
+        background: '--color-background',
+        backgroundAlt: '--color-background-alt',
+        cardBg: '--color-card-bg',
+        primary: '--color-primary',
+        secondary: '--color-secondary',
+        border: '--color-border',
+    };
+
+    let cached = null;
+    let cachedAt = -Infinity;
+
+    const parseColor = (raw) => {
+        if (!raw) return null;
+        const value = String(raw).trim();
+        const hex = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+        if (hex) {
+            const digits = hex[1].length === 3
+                ? hex[1].split('').map((char) => char + char).join('')
+                : hex[1];
+            return {
+                r: parseInt(digits.slice(0, 2), 16),
+                g: parseInt(digits.slice(2, 4), 16),
+                b: parseInt(digits.slice(4, 6), 16),
+            };
+        }
+        const rgb = value.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/i);
+        if (rgb) {
+            return {
+                r: Math.round(parseFloat(rgb[1])),
+                g: Math.round(parseFloat(rgb[2])),
+                b: Math.round(parseFloat(rgb[3])),
+            };
+        }
+        return null;
+    };
+
+    const clampChannel = (value) => Math.max(0, Math.min(255, Math.round(value)));
+
+    const mixColor = (from, to, ratio) => {
+        const t = Math.max(0, Math.min(1, ratio));
+        return {
+            r: clampChannel(from.r + (to.r - from.r) * t),
+            g: clampChannel(from.g + (to.g - from.g) * t),
+            b: clampChannel(from.b + (to.b - from.b) * t),
+        };
+    };
+
+    const rgba = (color, alpha = 1) => {
+        const safeAlpha = Math.max(0, Math.min(1, alpha));
+        return `rgba(${color.r}, ${color.g}, ${color.b}, ${safeAlpha.toFixed(3)})`;
+    };
+
+    const luminance = (color) => (0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b) / 255;
+
+    const readTokens = () => {
+        const style = getComputedStyle(document.documentElement);
+        const colors = {};
+        Object.entries(COLOR_VARS).forEach(([name, variable]) => {
+            const parsed = parseColor(style.getPropertyValue(variable));
+            if (parsed) {
+                colors[name] = parsed;
+            }
+        });
+        const bodyStyle = document.body ? getComputedStyle(document.body) : null;
+        if (!colors.text && bodyStyle) {
+            colors.text = parseColor(bodyStyle.color);
+        }
+        if (!colors.background && bodyStyle) {
+            colors.background = parseColor(bodyStyle.backgroundColor);
+        }
+        const fallback = { r: 128, g: 128, b: 128 };
+        Object.keys(COLOR_VARS).forEach((name) => {
+            if (!colors[name]) {
+                colors[name] = fallback;
+            }
+        });
+        return {
+            colors,
+            isDark: luminance(colors.background) < 0.45,
+            signature: Object.keys(colors)
+                .map((name) => `${name}:${colors[name].r},${colors[name].g},${colors[name].b}`)
+                .join('|'),
+        };
+    };
+
+    const getTokens = (force = false) => {
+        const now = performance.now();
+        if (force || !cached || now - cachedAt > CACHE_TTL_MS) {
+            cached = readTokens();
+            cachedAt = now;
+        }
+        return cached;
+    };
+
+    /**
+     * 创建特效通用画布（铺满视口、不拦截鼠标）
+     */
+    const createCanvas = (id, zIndex) => {
+        const canvas = document.createElement('canvas');
+        canvas.id = id;
+        canvas.style.cssText = `position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:${zIndex};`;
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        document.body.appendChild(canvas);
+        return canvas;
+    };
+
+    /**
+     * 统一动画驱动：基于时间差驱动（不同刷新率速度一致），并按 fps 限制重绘频率。
+     * onFrame(dt 秒, elapsed 秒, frameCount) 内自行渲染一帧。
+     */
+    const createRunner = (fps, onFrame) => {
+        const interval = 1000 / Math.max(1, fps);
+        let rafId = null;
+        let lastTimestamp = 0;
+        let lastRenderAt = 0;
+        let pendingMs = 0;
+        let elapsed = 0;
+        let frames = 0;
+
+        const step = (now) => {
+            rafId = requestAnimationFrame(step);
+            if (!lastTimestamp) {
+                lastTimestamp = now;
+                lastRenderAt = now - interval;
+            }
+            const delta = Math.min(now - lastTimestamp, 50);
+            lastTimestamp = now;
+            pendingMs += delta;
+            if (now - lastRenderAt < interval - 0.5) {
+                return;
+            }
+            lastRenderAt = now;
+            const stepMs = Math.min(pendingMs, 50);
+            pendingMs = 0;
+            const dt = stepMs / 1000;
+            elapsed += dt;
+            frames += 1;
+            onFrame(dt, elapsed, frames);
+        };
+
+        return {
+            start() {
+                if (rafId !== null) return;
+                lastTimestamp = 0;
+                lastRenderAt = 0;
+                pendingMs = 0;
+                rafId = requestAnimationFrame(step);
+            },
+            stop() {
+                if (rafId !== null) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+            },
+        };
+    };
+
+    /**
+     * 预渲染径向柔光精灵（替代逐帧 shadowBlur / 径向渐变）
+     */
+    const createGlowSprite = (color, options = {}) => {
+        const size = options.size || 64;
+        const coreColor = options.coreColor || color;
+        const sprite = document.createElement('canvas');
+        sprite.width = size;
+        sprite.height = size;
+        const ctx = sprite.getContext('2d');
+        const center = size / 2;
+        const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
+        const stops = options.stops || [
+            [0, coreColor, 1],
+            [0.2, coreColor, 0.75],
+            [0.48, color, 0.32],
+            [1, color, 0],
+        ];
+        stops.forEach(([offset, stopColor, alpha]) => {
+            gradient.addColorStop(offset, rgba(stopColor, alpha));
+        });
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, size, size);
+        return sprite;
+    };
+
+    return {
+        getTokens,
+        mix: mixColor,
+        rgba,
+        luminance,
+        parse: parseColor,
+        createCanvas,
+        createRunner,
+        createGlowSprite,
+    };
+})();
+
+/**
  * 特效管理器
  * 统一管理所有视觉特效的启动、停止和切换
  */

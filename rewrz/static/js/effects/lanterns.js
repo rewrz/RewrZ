@@ -2,195 +2,148 @@
  * 红灯笼特效
  * 用于春节、传统节日等场合
  */
-
 class LanternsEffect {
     constructor() {
         this.canvas = null;
         this.ctx = null;
         this.lanterns = [];
-        this.animationId = null;
+        this.sprite = null;
+        this.glowSprite = null;
+        this.runner = null;
     }
 
     init() {
-        this.createCanvas();
+        this.canvas = window.EffectTheme.createCanvas('lanterns-canvas', 9999);
+        this.ctx = this.canvas.getContext('2d');
+        this.sprite = this.buildLanternSprite();
+        this.glowSprite = window.EffectTheme.createGlowSprite(window.EffectTheme.parse('#ffd700'), {
+            size: 128,
+            stops: [
+                [0, window.EffectTheme.parse('#ffff00'), 0.28],
+                [0.45, window.EffectTheme.parse('#ffd700'), 0.1],
+                [1, window.EffectTheme.parse('#ffd700'), 0],
+            ],
+        });
         this.generateLanterns();
-        this.animate();
+        this.handleWindowResize = () => {
+            if (!this.canvas) return;
+            this.canvas.width = window.innerWidth;
+            this.canvas.height = window.innerHeight;
+            this.generateLanterns();
+        };
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => this.render(elapsed));
+        this.runner.start();
     }
 
     stop() {
-        if (this.animationId) {
-            cancelAnimationFrame(this.animationId);
-            this.animationId = null;
-        }
-        
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-            this.canvas = null;
-        }
-        
+        if (this.runner) this.runner.stop();
+        if (this.canvas) this.canvas.remove();
+        this.canvas = null;
         this.lanterns = [];
+        this.sprite = null;
+        this.glowSprite = null;
+        this.runner = null;
     }
 
-    createCanvas() {
-        this.canvas = document.createElement('canvas');
-        this.canvas.id = 'lanterns-canvas';
-        this.canvas.style.cssText = `
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 9999;
-        `;
-        
-        // 确保canvas存在再设置宽高
-        if (this.canvas) {
-            this.canvas.width = window.innerWidth;
-            this.canvas.height = window.innerHeight;
-            this.ctx = this.canvas.getContext('2d');
-            
-            document.body.appendChild(this.canvas);
-            
-            // 监听窗口大小变化
-            this.handleWindowResize = () => {
-                if (this.canvas) {
-                    this.canvas.width = window.innerWidth;
-                    this.canvas.height = window.innerHeight;
-                    this.generateLanterns();
-                }
-            };
+    buildLanternSprite() {
+        // 红灯笼红金配色属于传统固定语义色，不随主题变化
+        const sprite = document.createElement('canvas');
+        sprite.width = 200;
+        sprite.height = 260;
+        const ctx = sprite.getContext('2d');
+        const width = 140;
+        const height = 170;
+        const cx = 100;
+        const top = 26;
+
+        const body = ctx.createLinearGradient(cx - width / 2, 0, cx + width / 2, 0);
+        body.addColorStop(0, '#FF4444');
+        body.addColorStop(0.5, '#FF6666');
+        body.addColorStop(1, '#CC2222');
+        ctx.fillStyle = body;
+        ctx.beginPath();
+        ctx.ellipse(cx, top + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#8B4513';
+        ctx.fillRect(cx - width * 0.4, top - 10, width * 0.8, 20);
+        ctx.fillRect(cx - width * 0.3, top + height - 5, width * 0.6, 15);
+
+        ctx.strokeStyle = '#FFD700';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let index = 0; index < 3; index += 1) {
+            const y = top + ((index + 1) * height) / 4;
+            ctx.moveTo(cx - width * 0.4, y);
+            ctx.lineTo(cx + width * 0.4, y);
         }
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFD700';
+        ctx.font = '32px serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('福', cx, top + height / 2 + 11);
+
+        ctx.strokeStyle = '#FFD700';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let index = 0; index < 5; index += 1) {
+            const x = cx - width / 4 + (index * width) / 8;
+            ctx.moveTo(x, top + height + 10);
+            ctx.lineTo(x, top + height + 32);
+        }
+        ctx.stroke();
+        return sprite;
     }
 
     generateLanterns() {
         this.lanterns = [];
         const count = Math.floor(this.canvas.width / 300) + 1;
-        
-        for (let i = 0; i < count; i++) {
+        for (let index = 0; index < count; index += 1) {
             this.lanterns.push({
-                x: (i + 0.5) * (this.canvas.width / count),
+                x: (index + 0.5) * (this.canvas.width / count),
                 y: 50 + Math.random() * 100,
                 width: 60 + Math.random() * 20,
                 height: 80 + Math.random() * 20,
-                swingAngle: Math.random() * Math.PI * 2,
-                swingSpeed: 0.02 + Math.random() * 0.02,
-                swingAmplitude: 10 + Math.random() * 10
+                phase: Math.random() * Math.PI * 2,
+                speed: 1.2 + Math.random() * 1.2,
+                amplitude: 10 + Math.random() * 10,
             });
         }
     }
 
-    drawLantern(lantern) {
-        this.ctx.save();
-        
-        // 计算摆动位置
-        const swingX = Math.sin(lantern.swingAngle) * lantern.swingAmplitude;
-        const currentX = lantern.x + swingX;
-        
-        // 绘制悬挂线
-        this.ctx.strokeStyle = '#8B4513';
-        this.ctx.lineWidth = 2;
-        this.ctx.beginPath();
-        this.ctx.moveTo(lantern.x, 0);
-        this.ctx.lineTo(currentX, lantern.y);
-        this.ctx.stroke();
-        
-        // 绘制灯笼主体
-        const gradient = this.ctx.createLinearGradient(
-            currentX - lantern.width/2, 
-            lantern.y, 
-            currentX + lantern.width/2, 
-            lantern.y
-        );
-        gradient.addColorStop(0, '#FF4444');
-        gradient.addColorStop(0.5, '#FF6666');
-        gradient.addColorStop(1, '#CC2222');
-        
-        this.ctx.fillStyle = gradient;
-        this.ctx.beginPath();
-        this.ctx.ellipse(
-            currentX, 
-            lantern.y + lantern.height/2, 
-            lantern.width/2, 
-            lantern.height/2, 
-            0, 0, Math.PI * 2
-        );
-        this.ctx.fill();
-        
-        // 绘制灯笼顶部
-        this.ctx.fillStyle = '#8B4513';
-        this.ctx.fillRect(
-            currentX - lantern.width/2 * 0.8, 
-            lantern.y - 10, 
-            lantern.width * 0.8, 
-            20
-        );
-        
-        // 绘制灯笼底部
-        this.ctx.fillStyle = '#8B4513';
-        this.ctx.fillRect(
-            currentX - lantern.width/2 * 0.6, 
-            lantern.y + lantern.height - 5, 
-            lantern.width * 0.6, 
-            15
-        );
-        
-        // 绘制装饰条纹
-        this.ctx.strokeStyle = '#FFD700';
-        this.ctx.lineWidth = 3;
-        this.ctx.beginPath();
-        for (let i = 0; i < 3; i++) {
-            const y = lantern.y + (i + 1) * lantern.height / 4;
-            this.ctx.moveTo(currentX - lantern.width/2 * 0.8, y);
-            this.ctx.lineTo(currentX + lantern.width/2 * 0.8, y);
-        }
-        this.ctx.stroke();
-        
-        // 绘制中央文字区域
-        this.ctx.fillStyle = '#FFD700';
-        this.ctx.font = `${Math.floor(lantern.width/4)}px serif`;
-        this.ctx.textAlign = 'center';
-        this.ctx.fillText('福', currentX, lantern.y + lantern.height/2 + 5);
-        
-        // 绘制流苏
-        this.ctx.strokeStyle = '#FFD700';
-        this.ctx.lineWidth = 2;
-        this.ctx.beginPath();
-        for (let i = 0; i < 5; i++) {
-            const tassleX = currentX - lantern.width/4 + (i * lantern.width/8);
-            this.ctx.moveTo(tassleX, lantern.y + lantern.height + 10);
-            this.ctx.lineTo(tassleX + Math.sin(lantern.swingAngle + i) * 3, lantern.y + lantern.height + 30);
-        }
-        this.ctx.stroke();
-        
-        // 绘制光晕效果
-        const glowGradient = this.ctx.createRadialGradient(
-            currentX, lantern.y + lantern.height/2, 0,
-            currentX, lantern.y + lantern.height/2, lantern.width
-        );
-        glowGradient.addColorStop(0, 'rgba(255, 255, 0, 0.3)');
-        glowGradient.addColorStop(1, 'rgba(255, 255, 0, 0)');
-        
-        this.ctx.fillStyle = glowGradient;
-        this.ctx.beginPath();
-        this.ctx.arc(currentX, lantern.y + lantern.height/2, lantern.width, 0, Math.PI * 2);
-        this.ctx.fill();
-        
-        this.ctx.restore();
-    }
+    render(elapsed) {
+        const ctx = this.ctx;
+        if (!ctx || !this.sprite) return;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        for (let index = 0; index < this.lanterns.length; index += 1) {
+            const lantern = this.lanterns[index];
+            const swingX = Math.sin(elapsed * lantern.speed + lantern.phase) * lantern.amplitude;
+            const currentX = lantern.x + swingX;
 
-    animate() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        
-        // 更新和绘制灯笼
-        this.lanterns.forEach(lantern => {
-            lantern.swingAngle += lantern.swingSpeed;
-            this.drawLantern(lantern);
-        });
-        
-        this.animationId = requestAnimationFrame(() => this.animate());
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(lantern.x, 0);
+            ctx.lineTo(currentX, lantern.y);
+            ctx.stroke();
+
+            const drawWidth = lantern.width * (200 / 140);
+            const drawHeight = lantern.height * (260 / 170);
+            ctx.drawImage(this.sprite, currentX - drawWidth / 2, lantern.y - 20, drawWidth, drawHeight);
+
+            const glowSize = lantern.width * 3.4;
+            ctx.globalAlpha = 0.55;
+            ctx.drawImage(
+                this.glowSprite,
+                currentX - glowSize / 2,
+                lantern.y + lantern.height / 2 - glowSize / 2,
+                glowSize,
+                glowSize
+            );
+            ctx.globalAlpha = 1;
+        }
     }
 }
 
-// 导出效果类
 window.LanternsEffect = LanternsEffect;

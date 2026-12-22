@@ -2,57 +2,78 @@
  * 星光特效
  * 适合七夕、中秋、圣诞与夜景节庆
  */
-
 class StarsEffect {
     constructor() {
         this.canvas = null;
         this.ctx = null;
         this.stars = [];
-        this.animationId = null;
+        this.sprite = null;
+        this.runner = null;
+        this.themeSignature = '';
     }
 
     init() {
-        this.createCanvas();
-        this.generateStars();
-        this.animate();
-    }
-
-    stop() {
-        if (this.animationId) {
-            cancelAnimationFrame(this.animationId);
-            this.animationId = null;
-        }
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-            this.canvas = null;
-        }
-        this.stars = [];
-    }
-
-    createCanvas() {
-        this.canvas = document.createElement('canvas');
-        this.canvas.id = 'stars-canvas';
-        this.canvas.style.cssText = `
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 9997;
-        `;
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
+        this.canvas = window.EffectTheme.createCanvas('stars-canvas', 9997);
         this.ctx = this.canvas.getContext('2d');
-        document.body.appendChild(this.canvas);
-
+        this.refreshTheme(true);
+        this.generateStars();
         this.handleWindowResize = () => {
-            if (!this.canvas) {
-                return;
-            }
+            if (!this.canvas) return;
             this.canvas.width = window.innerWidth;
             this.canvas.height = window.innerHeight;
             this.generateStars();
         };
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed, frame) => {
+            if (frame % 30 === 0) this.refreshTheme();
+            this.render(elapsed);
+        });
+        this.runner.start();
+    }
+
+    stop() {
+        if (this.runner) this.runner.stop();
+        if (this.canvas) this.canvas.remove();
+        this.canvas = null;
+        this.stars = [];
+        this.sprite = null;
+        this.runner = null;
+    }
+
+    refreshTheme(force = false) {
+        const tokens = window.EffectTheme.getTokens(force);
+        if (!force && tokens.signature === this.themeSignature) return;
+        this.themeSignature = tokens.signature;
+        const { colors, isDark } = tokens;
+        this.isDark = isDark;
+        const lightBase = isDark ? colors.text : window.EffectTheme.mix(colors.background, colors.cardBg, 0.6);
+        const warm = window.EffectTheme.mix(colors.primary, colors.border, 0.35);
+        const starColor = window.EffectTheme.mix(lightBase, warm, isDark ? 0.38 : 0.5);
+        const coreColor = window.EffectTheme.mix(lightBase, colors.primary, 0.12);
+
+        const sprite = document.createElement('canvas');
+        sprite.width = 64;
+        sprite.height = 64;
+        const ctx = sprite.getContext('2d');
+        const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        glow.addColorStop(0, window.EffectTheme.rgba(coreColor, 0.9));
+        glow.addColorStop(0.18, window.EffectTheme.rgba(starColor, 0.55));
+        glow.addColorStop(0.5, window.EffectTheme.rgba(starColor, 0.16));
+        glow.addColorStop(1, window.EffectTheme.rgba(starColor, 0));
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 64, 64);
+        ctx.strokeStyle = window.EffectTheme.rgba(coreColor, 0.42);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(8, 32);
+        ctx.lineTo(56, 32);
+        ctx.moveTo(32, 8);
+        ctx.lineTo(32, 56);
+        ctx.stroke();
+        ctx.fillStyle = window.EffectTheme.rgba(coreColor, 0.95);
+        ctx.beginPath();
+        ctx.arc(32, 32, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        this.sprite = sprite;
     }
 
     generateStars() {
@@ -61,43 +82,28 @@ class StarsEffect {
         for (let index = 0; index < count; index += 1) {
             this.stars.push({
                 x: Math.random() * this.canvas.width,
-                y: Math.random() * (this.canvas.height * 0.72),
+                y: Math.random() * this.canvas.height * 0.72,
                 radius: Math.random() * 1.8 + 0.8,
                 alpha: Math.random() * 0.55 + 0.25,
-                pulse: Math.random() * 0.03 + 0.01,
-                hue: Math.random() > 0.86 ? '#ffe7a8' : '#fff7e3',
+                pulse: Math.random() * 1.6 + 0.6,
+                phase: Math.random() * Math.PI * 2,
             });
         }
     }
 
-    drawStar(star, index) {
-        const flicker = 0.72 + Math.sin((Date.now() + index * 90) * star.pulse) * 0.28;
-        const radius = star.radius * flicker;
-
-        this.ctx.save();
-        this.ctx.globalAlpha = star.alpha;
-        this.ctx.fillStyle = star.hue;
-        this.ctx.shadowBlur = radius * 6;
-        this.ctx.shadowColor = star.hue;
-        this.ctx.beginPath();
-        this.ctx.arc(star.x, star.y, radius, 0, Math.PI * 2);
-        this.ctx.fill();
-
-        this.ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-        this.ctx.lineWidth = 0.8;
-        this.ctx.beginPath();
-        this.ctx.moveTo(star.x - radius * 2, star.y);
-        this.ctx.lineTo(star.x + radius * 2, star.y);
-        this.ctx.moveTo(star.x, star.y - radius * 2);
-        this.ctx.lineTo(star.x, star.y + radius * 2);
-        this.ctx.stroke();
-        this.ctx.restore();
-    }
-
-    animate() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        this.stars.forEach((star, index) => this.drawStar(star, index));
-        this.animationId = requestAnimationFrame(() => this.animate());
+    render(elapsed) {
+        const ctx = this.ctx;
+        if (!ctx || !this.sprite) return;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        const visibility = this.isDark ? 1 : 0.42;
+        for (let index = 0; index < this.stars.length; index += 1) {
+            const star = this.stars[index];
+            const flicker = 0.72 + Math.sin(elapsed * star.pulse + star.phase) * 0.28;
+            const size = star.radius * 9 * flicker;
+            ctx.globalAlpha = star.alpha * visibility * (0.8 + flicker * 0.2);
+            ctx.drawImage(this.sprite, star.x - size / 2, star.y - size / 2, size, size);
+        }
+        ctx.globalAlpha = 1;
     }
 }
 

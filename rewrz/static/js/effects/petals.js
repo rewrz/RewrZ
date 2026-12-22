@@ -2,153 +2,121 @@
  * 花瓣飘落特效
  * 用于纪念、追思等温馨场合
  */
-
 class PetalsEffect {
     constructor() {
         this.canvas = null;
         this.ctx = null;
         this.petals = [];
-        this.animationId = null;
+        this.sprites = [];
+        this.runner = null;
+        // 花瓣柔和色系属于花朵自然语义色，不随主题变化
         this.colors = [
-            '#ffb3ba', '#ffdfba', '#ffffba', '#baffc9', 
-            '#bae1ff', '#e6ccff', '#ffc9de', '#c9ffba'
+            '#ffb3ba', '#ffdfba', '#ffffba', '#baffc9',
+            '#bae1ff', '#e6ccff', '#ffc9de', '#c9ffba',
         ];
     }
 
     init() {
-        this.createCanvas();
+        this.canvas = window.EffectTheme.createCanvas('petals-canvas', 9999);
+        this.ctx = this.canvas.getContext('2d');
+        this.sprites = this.colors.map((hex) => this.buildSprite(hex));
         this.generatePetals();
-        this.animate();
+        this.handleWindowResize = () => this.resizeCanvas();
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => this.render(dt, elapsed));
+        this.runner.start();
     }
 
-    createCanvas() {
-        this.canvas = document.createElement('canvas');
-        this.canvas.id = 'petals-canvas';
-        this.canvas.style.cssText = `
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 9999;
-        `;
-        
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
-        this.ctx = this.canvas.getContext('2d');
-        
-        document.body.appendChild(this.canvas);
-        
-        // 监听窗口大小变化
-        this.handleWindowResize = () => {
-            this.canvas.width = window.innerWidth;
-            this.canvas.height = window.innerHeight;
+    stop() {
+        if (this.runner) this.runner.stop();
+        if (this.canvas) this.canvas.remove();
+        this.canvas = null;
+        this.petals = [];
+        this.sprites = [];
+        this.runner = null;
+    }
+
+    buildSprite(hex) {
+        const sprite = document.createElement('canvas');
+        sprite.width = 48;
+        sprite.height = 32;
+        const ctx = sprite.getContext('2d');
+        ctx.translate(24, 16);
+        ctx.fillStyle = hex;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 18, 10.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(14, 0);
+        ctx.stroke();
+        return sprite;
+    }
+
+    createPetal(fromTop = false) {
+        return {
+            x: Math.random() * this.canvas.width,
+            y: fromTop ? -40 - Math.random() * 120 : Math.random() * this.canvas.height,
+            speed: Math.random() * 80 + 45,
+            drift: (Math.random() - 0.5) * 60,
+            rotation: Math.random() * 360,
+            rotationSpeed: (Math.random() - 0.5) * 220,
+            spriteIndex: Math.floor(Math.random() * this.colors.length),
+            size: Math.random() * 8 + 8,
+            opacity: Math.random() * 0.75 + 0.25,
+            swayAmp: Math.random() * 24 + 10,
+            swaySpeed: Math.random() * 0.8 + 0.35,
+            phase: Math.random() * Math.PI * 2,
         };
     }
 
     generatePetals() {
-        const count = 80;
-        for (let i = 0; i < count; i++) {
-            this.petals.push({
-                x: Math.random() * this.canvas.width,
-                y: Math.random() * this.canvas.height - this.canvas.height,
-                vx: (Math.random() - 0.5) * 2,
-                vy: Math.random() * 2 + 1,
-                rotation: Math.random() * 360,
-                rotationSpeed: (Math.random() - 0.5) * 4,
-                color: this.colors[Math.floor(Math.random() * this.colors.length)],
-                size: Math.random() * 8 + 6,
-                opacity: Math.random() * 0.8 + 0.2,
-                swing: Math.random() * 0.02 + 0.01
-            });
-        }
-    }
-
-    drawPetal(petal) {
-        this.ctx.save();
-        this.ctx.translate(petal.x, petal.y);
-        this.ctx.rotate(petal.rotation * Math.PI / 180);
-        this.ctx.globalAlpha = petal.opacity;
-        
-        // 绘制花瓣形状
-        this.ctx.fillStyle = petal.color;
-        this.ctx.beginPath();
-        
-        // 花瓣的椭圆形状
-        this.ctx.ellipse(0, 0, petal.size, petal.size * 0.6, 0, 0, Math.PI * 2);
-        this.ctx.fill();
-        
-        // 添加花瓣纹理
-        this.ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
-        this.ctx.lineWidth = 0.5;
-        this.ctx.beginPath();
-        this.ctx.moveTo(-petal.size * 0.8, 0);
-        this.ctx.lineTo(petal.size * 0.8, 0);
-        this.ctx.stroke();
-        
-        this.ctx.restore();
-    }
-
-    animate() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        
-        for (let i = this.petals.length - 1; i >= 0; i--) {
-            const petal = this.petals[i];
-            
-            // 更新位置
-            petal.x += petal.vx + Math.sin(Date.now() * petal.swing) * 0.5;
-            petal.y += petal.vy;
-            petal.rotation += petal.rotationSpeed;
-            
-            // 轻微的左右摆动
-            petal.vx += (Math.random() - 0.5) * 0.1;
-            petal.vx *= 0.98; // 阻力
-            
-            // 绘制花瓣
-            this.drawPetal(petal);
-            
-            // 移除超出屏幕的花瓣
-            if (petal.y > this.canvas.height + 50) {
-                this.petals.splice(i, 1);
-            }
-        }
-        
-        // 持续生成新的花瓣
-        if (this.petals.length < 60) {
-            for (let i = 0; i < 3; i++) {
-                this.petals.push({
-                    x: Math.random() * this.canvas.width,
-                    y: -50,
-                    vx: (Math.random() - 0.5) * 2,
-                    vy: Math.random() * 2 + 1,
-                    rotation: Math.random() * 360,
-                    rotationSpeed: (Math.random() - 0.5) * 4,
-                    color: this.colors[Math.floor(Math.random() * this.colors.length)],
-                    size: Math.random() * 8 + 6,
-                    opacity: Math.random() * 0.8 + 0.2,
-                    swing: Math.random() * 0.02 + 0.01
-                });
-            }
-        }
-        
-        this.animationId = requestAnimationFrame(() => this.animate());
-    }
-
-    stop() {
-        if (this.animationId) {
-            cancelAnimationFrame(this.animationId);
-            this.animationId = null;
-        }
-        
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-            this.canvas = null;
-        }
-        
         this.petals = [];
+        for (let index = 0; index < 68; index += 1) {
+            this.petals.push(this.createPetal(false));
+        }
+    }
+
+    resizeCanvas() {
+        if (!this.canvas) return;
+        const oldWidth = this.canvas.width || window.innerWidth;
+        const oldHeight = this.canvas.height || window.innerHeight;
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+        this.petals.forEach((petal) => {
+            petal.x *= this.canvas.width / oldWidth;
+            petal.y *= this.canvas.height / oldHeight;
+        });
+    }
+
+    render(dt, elapsed) {
+        const ctx = this.ctx;
+        if (!ctx) return;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        for (let index = 0; index < this.petals.length; index += 1) {
+            const petal = this.petals[index];
+            petal.x += (petal.drift + Math.sin(elapsed * petal.swaySpeed + petal.phase) * petal.swayAmp) * dt;
+            petal.y += petal.speed * dt;
+            petal.rotation += petal.rotationSpeed * dt;
+            if (petal.y > this.canvas.height + 50) {
+                Object.assign(petal, this.createPetal(true));
+            } else if (petal.x < -60) {
+                petal.x = this.canvas.width + 60;
+            } else if (petal.x > this.canvas.width + 60) {
+                petal.x = -60;
+            }
+            const width = petal.size * 2.2;
+            const height = petal.size * 1.45;
+            ctx.save();
+            ctx.translate(petal.x, petal.y);
+            ctx.rotate((petal.rotation * Math.PI) / 180);
+            ctx.globalAlpha = petal.opacity;
+            ctx.drawImage(this.sprites[petal.spriteIndex], -width / 2, -height / 2, width, height);
+            ctx.restore();
+        }
+        ctx.globalAlpha = 1;
     }
 }
 
-// 导出效果类
 window.PetalsEffect = PetalsEffect;

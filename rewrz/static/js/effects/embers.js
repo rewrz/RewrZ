@@ -2,106 +2,91 @@
  * 余烬火星特效
  * 适合小年、除夕、暖光与灶火氛围
  */
-
 class EmbersEffect {
     constructor() {
         this.canvas = null;
         this.ctx = null;
         this.embers = [];
-        this.animationId = null;
+        this.sprites = [];
+        this.runner = null;
+        // 火星暖色为火焰语义色，不随主题变化
         this.palette = ['#ffb347', '#ff8c42', '#ffd166', '#ff6b35'];
     }
 
     init() {
-        this.createCanvas();
+        this.canvas = window.EffectTheme.createCanvas('embers-canvas', 9998);
+        this.ctx = this.canvas.getContext('2d');
+        // 预渲染火星光点，替代逐帧 shadowBlur
+        this.sprites = this.palette.map((hex) => window.EffectTheme.createGlowSprite(
+            window.EffectTheme.parse(hex),
+            { size: 48 }
+        ));
         this.generateEmbers();
-        this.animate();
+        this.handleWindowResize = () => this.resizeCanvas();
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => this.render(dt, elapsed));
+        this.runner.start();
     }
 
     stop() {
-        if (this.animationId) {
-            cancelAnimationFrame(this.animationId);
-            this.animationId = null;
-        }
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-            this.canvas = null;
-        }
+        if (this.runner) this.runner.stop();
+        if (this.canvas) this.canvas.remove();
+        this.canvas = null;
         this.embers = [];
+        this.sprites = [];
+        this.runner = null;
     }
 
-    createCanvas() {
-        this.canvas = document.createElement('canvas');
-        this.canvas.id = 'embers-canvas';
-        this.canvas.style.cssText = `
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 9998;
-        `;
+    resizeCanvas() {
+        if (!this.canvas) return;
+        const oldWidth = this.canvas.width || window.innerWidth;
+        const oldHeight = this.canvas.height || window.innerHeight;
         this.canvas.width = window.innerWidth;
         this.canvas.height = window.innerHeight;
-        this.ctx = this.canvas.getContext('2d');
-        document.body.appendChild(this.canvas);
-
-        this.handleWindowResize = () => {
-            if (!this.canvas) {
-                return;
-            }
-            this.canvas.width = window.innerWidth;
-            this.canvas.height = window.innerHeight;
-        };
+        this.embers.forEach((ember) => {
+            ember.x *= this.canvas.width / oldWidth;
+            ember.y *= this.canvas.height / oldHeight;
+        });
     }
 
     createEmber(fromBottom = false) {
         return {
             x: Math.random() * this.canvas.width,
             y: fromBottom ? this.canvas.height + Math.random() * 50 : this.canvas.height * (0.35 + Math.random() * 0.65),
-            vx: (Math.random() - 0.5) * 0.8,
-            vy: -(Math.random() * 1.2 + 0.55),
+            speed: Math.random() * 78 + 33,
+            drift: (Math.random() - 0.5) * 36,
             radius: Math.random() * 2.4 + 1.4,
             alpha: Math.random() * 0.48 + 0.22,
-            drift: Math.random() * 0.04 + 0.01,
-            color: this.palette[Math.floor(Math.random() * this.palette.length)],
+            swayAmp: Math.random() * 14 + 6,
+            swaySpeed: Math.random() * 1.2 + 0.4,
+            phase: Math.random() * Math.PI * 2,
+            spriteIndex: Math.floor(Math.random() * this.palette.length),
         };
     }
 
     generateEmbers() {
-        for (let index = 0; index < 38; index += 1) {
+        this.embers = [];
+        for (let index = 0; index < 36; index += 1) {
             this.embers.push(this.createEmber(index > 15));
         }
     }
 
-    drawEmber(ember) {
-        this.ctx.save();
-        this.ctx.globalAlpha = ember.alpha;
-        this.ctx.fillStyle = ember.color;
-        this.ctx.shadowBlur = ember.radius * 10;
-        this.ctx.shadowColor = ember.color;
-        this.ctx.beginPath();
-        this.ctx.arc(ember.x, ember.y, ember.radius, 0, Math.PI * 2);
-        this.ctx.fill();
-        this.ctx.restore();
-    }
-
-    animate() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
-        this.embers.forEach((ember, index) => {
-            ember.x += ember.vx + Math.sin((Date.now() + index * 110) * ember.drift) * 0.4;
-            ember.y += ember.vy;
-            ember.alpha -= 0.0022;
-
+    render(dt, elapsed) {
+        const ctx = this.ctx;
+        if (!ctx) return;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        for (let index = 0; index < this.embers.length; index += 1) {
+            const ember = this.embers[index];
+            ember.y -= ember.speed * dt;
+            ember.x += (ember.drift + Math.sin(elapsed * ember.swaySpeed + ember.phase) * ember.swayAmp) * dt;
+            ember.alpha -= 0.13 * dt;
             if (ember.y < -25 || ember.alpha <= 0.05) {
                 Object.assign(ember, this.createEmber(true));
             }
-
-            this.drawEmber(ember);
-        });
-
-        this.animationId = requestAnimationFrame(() => this.animate());
+            const size = ember.radius * 10;
+            ctx.globalAlpha = Math.max(0, ember.alpha);
+            ctx.drawImage(this.sprites[ember.spriteIndex], ember.x - size / 2, ember.y - size / 2, size, size);
+        }
+        ctx.globalAlpha = 1;
     }
 }
 

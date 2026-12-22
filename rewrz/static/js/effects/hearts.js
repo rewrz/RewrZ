@@ -2,117 +2,108 @@
  * 爱心飘动特效
  * 适合情人节、七夕与温柔节庆场景
  */
-
 class HeartsEffect {
     constructor() {
         this.canvas = null;
         this.ctx = null;
         this.hearts = [];
-        this.animationId = null;
+        this.sprites = [];
+        this.runner = null;
+        // 爱心红粉色系为情感语义色，不随主题变化
         this.colors = ['#ff5c8a', '#ff7aa2', '#ff9cbc', '#ffc1d6'];
     }
 
     init() {
-        this.createCanvas();
+        this.canvas = window.EffectTheme.createCanvas('hearts-canvas', 9999);
+        this.ctx = this.canvas.getContext('2d');
+        this.sprites = this.colors.map((hex) => this.buildSprite(hex));
         this.generateHearts();
-        this.animate();
+        this.handleWindowResize = () => this.resizeCanvas();
+        this.runner = window.EffectTheme.createRunner(30, (dt) => this.render(dt));
+        this.runner.start();
     }
 
     stop() {
-        if (this.animationId) {
-            cancelAnimationFrame(this.animationId);
-            this.animationId = null;
-        }
-
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-            this.canvas = null;
-        }
-
+        if (this.runner) this.runner.stop();
+        if (this.canvas) this.canvas.remove();
+        this.canvas = null;
         this.hearts = [];
+        this.sprites = [];
+        this.runner = null;
     }
 
-    createCanvas() {
-        this.canvas = document.createElement('canvas');
-        this.canvas.id = 'hearts-canvas';
-        this.canvas.style.cssText = `
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 9999;
-        `;
+    buildSprite(hex) {
+        const size = 64;
+        const sprite = document.createElement('canvas');
+        sprite.width = size;
+        sprite.height = size;
+        const ctx = sprite.getContext('2d');
+        ctx.translate(32, 34);
+        ctx.fillStyle = hex;
+        ctx.beginPath();
+        ctx.moveTo(0, 6);
+        ctx.bezierCurveTo(0, 1, -8, -4, -8, -10);
+        ctx.bezierCurveTo(-8, -16, -1, -18, 0, -12);
+        ctx.bezierCurveTo(1, -18, 8, -16, 8, -10);
+        ctx.bezierCurveTo(8, -4, 0, 1, 0, 6);
+        ctx.closePath();
+        ctx.fill();
+        return sprite;
+    }
 
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
-        this.ctx = this.canvas.getContext('2d');
-
-        document.body.appendChild(this.canvas);
-
-        this.handleWindowResize = () => {
-            if (!this.canvas) {
-                return;
-            }
-            this.canvas.width = window.innerWidth;
-            this.canvas.height = window.innerHeight;
+    createHeart(x, y, fromBottom = false) {
+        return {
+            x,
+            y: fromBottom ? this.canvas.height + 30 + Math.random() * 90 : y,
+            vx: (Math.random() - 0.5) * 54,
+            speed: Math.random() * 48 + 33,
+            drift: Math.random() * 1.2 + 0.5,
+            size: Math.random() * 10 + 14,
+            alpha: Math.random() * 0.35 + 0.45,
+            swayAmp: Math.random() * 12 + 5,
+            phase: Math.random() * Math.PI * 2,
+            spriteIndex: Math.floor(Math.random() * this.colors.length),
         };
     }
 
     generateHearts() {
-        for (let index = 0; index < 28; index += 1) {
-            this.hearts.push(this.createHeart(Math.random() * this.canvas.width, Math.random() * this.canvas.height));
+        this.hearts = [];
+        for (let index = 0; index < 26; index += 1) {
+            const x = Math.random() * this.canvas.width;
+            const y = Math.random() * this.canvas.height;
+            this.hearts.push(this.createHeart(x, y, false));
         }
     }
 
-    createHeart(x, y) {
-        return {
-            x,
-            y,
-            vx: (Math.random() - 0.5) * 0.9,
-            vy: -(Math.random() * 0.8 + 0.55),
-            drift: Math.random() * 0.02 + 0.008,
-            size: Math.random() * 10 + 12,
-            alpha: Math.random() * 0.35 + 0.45,
-            color: this.colors[Math.floor(Math.random() * this.colors.length)],
-        };
-    }
-
-    drawHeart(heart) {
-        const { x, y, size } = heart;
-        this.ctx.save();
-        this.ctx.translate(x, y);
-        this.ctx.scale(size / 18, size / 18);
-        this.ctx.globalAlpha = heart.alpha;
-        this.ctx.fillStyle = heart.color;
-        this.ctx.beginPath();
-        this.ctx.moveTo(0, 6);
-        this.ctx.bezierCurveTo(0, 1, -8, -4, -8, -10);
-        this.ctx.bezierCurveTo(-8, -16, -1, -18, 0, -12);
-        this.ctx.bezierCurveTo(1, -18, 8, -16, 8, -10);
-        this.ctx.bezierCurveTo(8, -4, 0, 1, 0, 6);
-        this.ctx.closePath();
-        this.ctx.fill();
-        this.ctx.restore();
-    }
-
-    animate() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
+    resizeCanvas() {
+        if (!this.canvas) return;
+        const oldWidth = this.canvas.width || window.innerWidth;
+        const oldHeight = this.canvas.height || window.innerHeight;
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
         this.hearts.forEach((heart) => {
-            heart.x += heart.vx + Math.sin(Date.now() * heart.drift) * 0.45;
-            heart.y += heart.vy;
-            heart.alpha -= 0.0008;
-
-            if (heart.y < -40 || heart.alpha <= 0.08) {
-                Object.assign(heart, this.createHeart(Math.random() * this.canvas.width, this.canvas.height + Math.random() * 120));
-                heart.alpha = Math.random() * 0.35 + 0.45;
-            }
-
-            this.drawHeart(heart);
+            heart.x *= this.canvas.width / oldWidth;
+            heart.y *= this.canvas.height / oldHeight;
         });
+    }
 
-        this.animationId = requestAnimationFrame(() => this.animate());
+    render(dt, elapsed) {
+        const ctx = this.ctx;
+        if (!ctx) return;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        for (let index = 0; index < this.hearts.length; index += 1) {
+            const heart = this.hearts[index];
+            heart.y -= heart.speed * dt;
+            heart.x += (heart.vx + Math.sin(elapsed * heart.drift + heart.phase) * heart.swayAmp) * dt;
+            heart.alpha -= 0.048 * dt;
+            if (heart.y < -40 || heart.alpha <= 0.08) {
+                Object.assign(heart, this.createHeart(Math.random() * this.canvas.width, 0, true));
+            }
+            const size = heart.size * 1.9;
+            ctx.globalAlpha = Math.max(0, Math.min(1, heart.alpha));
+            ctx.drawImage(this.sprites[heart.spriteIndex], heart.x - size / 2, heart.y - size / 2, size, size);
+        }
+        ctx.globalAlpha = 1;
     }
 }
 

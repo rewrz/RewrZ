@@ -2,73 +2,105 @@
  * 桂花飘落特效
  * 适合中秋与秋夜香气场景
  */
-
 class OsmanthusEffect {
     constructor() {
         this.canvas = null;
         this.ctx = null;
         this.items = [];
-        this.animationId = null;
+        this.sprite = null;
+        this.runner = null;
     }
 
     init() {
-        this.canvas = document.createElement('canvas');
-        this.canvas.id = 'osmanthus-canvas';
-        this.canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9998;';
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
+        this.canvas = window.EffectTheme.createCanvas('osmanthus-canvas', 9998);
         this.ctx = this.canvas.getContext('2d');
-        document.body.appendChild(this.canvas);
-        for (let i = 0; i < 60; i += 1) {
-            this.items.push(this.createItem(i > 28));
+        this.sprite = this.buildSprite();
+        for (let index = 0; index < 56; index += 1) {
+            this.items.push(this.createItem(index > 26));
         }
-        this.animate();
+        this.handleWindowResize = () => this.resizeCanvas();
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => this.render(dt, elapsed));
+        this.runner.start();
+    }
+
+    stop() {
+        if (this.runner) this.runner.stop();
+        if (this.canvas) this.canvas.remove();
+        this.canvas = null;
+        this.items = [];
+        this.sprite = null;
+        this.runner = null;
+    }
+
+    buildSprite() {
+        // 桂花金黄属于固定植物语义色，不随主题变化
+        const sprite = document.createElement('canvas');
+        sprite.width = 32;
+        sprite.height = 32;
+        const ctx = sprite.getContext('2d');
+        ctx.translate(16, 16);
+        ctx.fillStyle = 'rgba(245, 203, 92, 0.92)';
+        for (let index = 0; index < 4; index += 1) {
+            ctx.save();
+            ctx.rotate((Math.PI / 2) * index);
+            ctx.beginPath();
+            ctx.ellipse(0, 6.5, 4.8, 7.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+        ctx.fillStyle = 'rgba(214, 158, 46, 0.9)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        return sprite;
     }
 
     createItem(fromTop = false) {
         return {
             x: Math.random() * this.canvas.width,
             y: fromTop ? -20 - Math.random() * 120 : Math.random() * this.canvas.height,
-            vy: Math.random() * 0.9 + 0.45,
-            vx: (Math.random() - 0.5) * 0.5,
+            speed: Math.random() * 54 + 27,
+            drift: (Math.random() - 0.5) * 30,
             size: Math.random() * 2 + 2.2,
-            drift: Math.random() * 0.02 + 0.01,
+            swayAmp: Math.random() * 24 + 10,
+            swaySpeed: Math.random() * 0.9 + 0.4,
+            phase: Math.random() * Math.PI * 2,
+            alpha: Math.random() * 0.35 + 0.6,
         };
     }
 
-    drawFlower(item, index) {
-        const x = item.x + Math.sin(Date.now() * item.drift + index) * 4;
-        this.ctx.save();
-        this.ctx.translate(x, item.y);
-        this.ctx.fillStyle = 'rgba(245, 203, 92, 0.9)';
-        for (let i = 0; i < 4; i += 1) {
-            this.ctx.save();
-            this.ctx.rotate((Math.PI / 2) * i);
-            this.ctx.beginPath();
-            this.ctx.ellipse(0, item.size, item.size * 0.75, item.size * 1.15, 0, 0, Math.PI * 2);
-            this.ctx.fill();
-            this.ctx.restore();
-        }
-        this.ctx.restore();
-    }
-
-    animate() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        this.items.forEach((item, index) => {
-            item.x += item.vx;
-            item.y += item.vy;
-            if (item.y > this.canvas.height + 24) Object.assign(item, this.createItem(true));
-            this.drawFlower(item, index);
+    resizeCanvas() {
+        if (!this.canvas) return;
+        const oldWidth = this.canvas.width || window.innerWidth;
+        const oldHeight = this.canvas.height || window.innerHeight;
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+        this.items.forEach((item) => {
+            item.x *= this.canvas.width / oldWidth;
+            item.y *= this.canvas.height / oldHeight;
         });
-        this.animationId = requestAnimationFrame(() => this.animate());
     }
 
-    stop() {
-        if (this.animationId) cancelAnimationFrame(this.animationId);
-        if (this.canvas) document.body.removeChild(this.canvas);
-        this.canvas = null;
-        this.items = [];
-        this.animationId = null;
+    render(dt, elapsed) {
+        const ctx = this.ctx;
+        if (!ctx || !this.sprite) return;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        for (let index = 0; index < this.items.length; index += 1) {
+            const item = this.items[index];
+            item.x += (item.drift + Math.sin(elapsed * item.swaySpeed + item.phase) * item.swayAmp) * dt;
+            item.y += item.speed * dt;
+            if (item.y > this.canvas.height + 24) {
+                Object.assign(item, this.createItem(true));
+            } else if (item.x < -30) {
+                item.x = this.canvas.width + 30;
+            } else if (item.x > this.canvas.width + 30) {
+                item.x = -30;
+            }
+            const drawSize = item.size * 4.2;
+            ctx.globalAlpha = item.alpha;
+            ctx.drawImage(this.sprite, item.x - drawSize / 2, item.y - drawSize / 2, drawSize, drawSize);
+        }
+        ctx.globalAlpha = 1;
     }
 }
 

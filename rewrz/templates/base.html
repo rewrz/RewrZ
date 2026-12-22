@@ -749,8 +749,9 @@
         })();
     </script>
     <script src="{{ static_asset(request, 'js/theme-background.js') }}" defer></script>
-    <script src="{{ static_asset(request, 'js/site-shell.js') }}" defer></script>
+    <!-- 特效管理器必须先于站点壳执行：site-shell 初始化时会立即调用 effectManager.startEffect -->
     <script src="{{ static_asset(request, 'js/effects/effect-manager.js') }}" defer></script>
+    <script src="{{ static_asset(request, 'js/site-shell.js') }}" defer></script>
     <script type="module" src="{{ static_asset(request, 'js/multi-format-interactions.js') }}"></script>
     <script type="module" src="{{ static_asset(request, 'js/ui-enhancements.js') }}"></script>
     {% if _content_rating == 'nsfw' %}

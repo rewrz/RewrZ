@@ -2,109 +2,90 @@
  * 金色流光特效
  * 适合春节、国庆、庆典与追光类节日场景
  */
-
 class GoldenDustEffect {
     constructor() {
         this.canvas = null;
         this.ctx = null;
         this.particles = [];
-        this.animationId = null;
+        this.sprites = [];
+        this.runner = null;
+        // 金色流光为固定金色语义色，不随主题变化
         this.palette = ['#ffd166', '#ffbf3c', '#ffec99', '#fff2c2'];
     }
 
     init() {
-        this.createCanvas();
+        this.canvas = window.EffectTheme.createCanvas('golden-dust-canvas', 9998);
+        this.ctx = this.canvas.getContext('2d');
+        this.sprites = this.palette.map((hex) => window.EffectTheme.createGlowSprite(
+            window.EffectTheme.parse(hex),
+            { size: 48 }
+        ));
         this.generateParticles();
-        this.animate();
+        this.handleWindowResize = () => this.resizeCanvas();
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => this.render(dt, elapsed));
+        this.runner.start();
     }
 
     stop() {
-        if (this.animationId) {
-            cancelAnimationFrame(this.animationId);
-            this.animationId = null;
-        }
-
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-            this.canvas = null;
-        }
-
+        if (this.runner) this.runner.stop();
+        if (this.canvas) this.canvas.remove();
+        this.canvas = null;
         this.particles = [];
+        this.sprites = [];
+        this.runner = null;
     }
 
-    createCanvas() {
-        this.canvas = document.createElement('canvas');
-        this.canvas.id = 'golden-dust-canvas';
-        this.canvas.style.cssText = `
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 9998;
-        `;
-
+    resizeCanvas() {
+        if (!this.canvas) return;
+        const oldWidth = this.canvas.width || window.innerWidth;
+        const oldHeight = this.canvas.height || window.innerHeight;
         this.canvas.width = window.innerWidth;
         this.canvas.height = window.innerHeight;
-        this.ctx = this.canvas.getContext('2d');
-        document.body.appendChild(this.canvas);
-
-        this.handleWindowResize = () => {
-            if (!this.canvas) {
-                return;
-            }
-            this.canvas.width = window.innerWidth;
-            this.canvas.height = window.innerHeight;
-        };
+        this.particles.forEach((particle) => {
+            particle.x *= this.canvas.width / oldWidth;
+            particle.y *= this.canvas.height / oldHeight;
+        });
     }
 
-    createParticle(resetFromBottom = false) {
+    createParticle(fromBottom = false) {
         return {
             x: Math.random() * this.canvas.width,
-            y: resetFromBottom ? this.canvas.height + Math.random() * 80 : Math.random() * this.canvas.height,
-            vx: (Math.random() - 0.5) * 0.7,
-            vy: -(Math.random() * 0.75 + 0.3),
+            y: fromBottom ? this.canvas.height + Math.random() * 80 : Math.random() * this.canvas.height,
+            speed: Math.random() * 45 + 18,
+            drift: (Math.random() - 0.5) * 24,
             radius: Math.random() * 2.4 + 1.1,
-            blur: Math.random() * 10 + 8,
             alpha: Math.random() * 0.35 + 0.3,
-            pulse: Math.random() * 0.02 + 0.01,
-            color: this.palette[Math.floor(Math.random() * this.palette.length)],
+            swayAmp: Math.random() * 12 + 4,
+            swaySpeed: Math.random() * 1.2 + 0.4,
+            phase: Math.random() * Math.PI * 2,
+            spriteIndex: Math.floor(Math.random() * this.palette.length),
         };
     }
 
     generateParticles() {
-        for (let index = 0; index < 42; index += 1) {
-            this.particles.push(this.createParticle(false));
+        this.particles = [];
+        for (let index = 0; index < 40; index += 1) {
+            this.particles.push(this.createParticle(index > 20));
         }
     }
 
-    drawParticle(particle) {
-        this.ctx.save();
-        this.ctx.globalAlpha = particle.alpha;
-        this.ctx.fillStyle = particle.color;
-        this.ctx.shadowBlur = particle.blur;
-        this.ctx.shadowColor = particle.color;
-        this.ctx.beginPath();
-        this.ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
-        this.ctx.fill();
-        this.ctx.restore();
-    }
-
-    animate() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
-        this.particles.forEach((particle, index) => {
-            particle.x += particle.vx + Math.sin((Date.now() + index * 90) * particle.pulse) * 0.3;
-            particle.y += particle.vy;
-
+    render(dt, elapsed) {
+        const ctx = this.ctx;
+        if (!ctx) return;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        for (let index = 0; index < this.particles.length; index += 1) {
+            const particle = this.particles[index];
+            particle.y -= particle.speed * dt;
+            particle.x += (particle.drift + Math.sin(elapsed * particle.swaySpeed + particle.phase) * particle.swayAmp) * dt;
             if (particle.y < -50) {
                 Object.assign(particle, this.createParticle(true));
             }
-
-            this.drawParticle(particle);
-        });
-
-        this.animationId = requestAnimationFrame(() => this.animate());
+            const pulse = 0.85 + Math.sin(elapsed * 2 + particle.phase) * 0.15;
+            const size = particle.radius * 12 * pulse;
+            ctx.globalAlpha = particle.alpha;
+            ctx.drawImage(this.sprites[particle.spriteIndex], particle.x - size / 2, particle.y - size / 2, size, size);
+        }
+        ctx.globalAlpha = 1;
     }
 }
 

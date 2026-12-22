@@ -2,7 +2,6 @@
  * 倒计时横幅特效
  * 适合元旦、跨年与倒数场景
  */
-
 class CountdownBannerEffect {
     constructor() {
         this.container = null;
@@ -12,6 +11,7 @@ class CountdownBannerEffect {
     init() {
         this.container = document.createElement('div');
         this.container.id = 'countdown-banner-effect';
+        // 横幅底色与文字走动态主题变量，避免深色主题下出现刺眼固定色块
         this.container.style.cssText = `
             position: fixed;
             top: 18px;
@@ -21,9 +21,12 @@ class CountdownBannerEffect {
             pointer-events: none;
             padding: 12px 18px;
             border-radius: 999px;
-            background: rgba(15, 23, 42, 0.74);
-            color: #fff6d8;
-            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.28);
+            border: 1px solid var(--color-border);
+            border-color: color-mix(in srgb, var(--color-primary) 38%, var(--color-border));
+            background: var(--color-card-bg);
+            background: color-mix(in srgb, var(--color-card-bg) 84%, transparent);
+            color: var(--color-primary);
+            box-shadow: 0 14px 34px var(--color-card-shadow);
             font-size: 14px;
             font-weight: 600;
             letter-spacing: 0.08em;
@@ -35,9 +38,7 @@ class CountdownBannerEffect {
     }
 
     render() {
-        if (!this.container) {
-            return;
-        }
+        if (!this.container) return;
         const now = new Date();
         const nextYear = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0);
         const diff = Math.max(0, nextYear.getTime() - now.getTime());
@@ -53,7 +54,7 @@ class CountdownBannerEffect {
             this.intervalId = null;
         }
         if (this.container) {
-            document.body.removeChild(this.container);
+            this.container.remove();
             this.container = null;
         }
     }

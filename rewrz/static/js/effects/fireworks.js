@@ -2,183 +2,141 @@
  * 烟花特效
  * 用于节日庆典、新年等喜庆场合
  */
-
 class FireworksEffect {
     constructor() {
         this.canvas = null;
         this.ctx = null;
         this.fireworks = [];
         this.particles = [];
-        this.animationId = null;
+        this.glowSprites = new Map();
+        this.runner = null;
         this.intervalId = null;
+        // 烟花多色为节日语义色，不随主题变化
         this.colors = [
-            '#ff1744', '#ff9800', '#ffeb3b', '#4caf50', 
-            '#2196f3', '#9c27b0', '#e91e63', '#00bcd4'
+            '#ff1744', '#ff9800', '#ffeb3b', '#4caf50',
+            '#2196f3', '#9c27b0', '#e91e63', '#00bcd4',
         ];
     }
 
     init() {
-        this.createCanvas();
-        this.animate();
-        
+        this.canvas = window.EffectTheme.createCanvas('fireworks-canvas', 9999);
+        this.ctx = this.canvas.getContext('2d');
+        this.handleWindowResize = () => {
+            if (!this.canvas) return;
+            this.canvas.width = window.innerWidth;
+            this.canvas.height = window.innerHeight;
+        };
+        this.runner = window.EffectTheme.createRunner(45, (dt) => this.render(dt));
+        this.runner.start();
+
         // 每2-4秒发射一次烟花
         this.intervalId = setInterval(() => {
             this.createFirework();
         }, Math.random() * 2000 + 2000);
-        
-        // 立即发射第一个烟花
         this.createFirework();
     }
 
     stop() {
-        if (this.animationId) {
-            cancelAnimationFrame(this.animationId);
-            this.animationId = null;
-        }
+        if (this.runner) this.runner.stop();
         if (this.intervalId) {
             clearInterval(this.intervalId);
             this.intervalId = null;
         }
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-            this.canvas = null;
-        }
+        if (this.canvas) this.canvas.remove();
+        this.canvas = null;
         this.fireworks = [];
         this.particles = [];
+        this.glowSprites.clear();
+        this.runner = null;
     }
 
-    createCanvas() {
-        this.canvas = document.createElement('canvas');
-        this.canvas.id = 'fireworks-canvas';
-        this.canvas.style.cssText = `
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 9999;
-        `;
-        
-        // 确保canvas存在再设置宽高
-        if (this.canvas) {
-            this.canvas.width = window.innerWidth;
-            this.canvas.height = window.innerHeight;
-            this.ctx = this.canvas.getContext('2d');
-            
-            document.body.appendChild(this.canvas);
-
-            // 监听窗口大小变化
-            this.handleWindowResize = () => {
-                if (this.canvas) {
-                    this.canvas.width = window.innerWidth;
-                    this.canvas.height = window.innerHeight;
-                }
-            };
+    getGlowSprite(hex) {
+        if (!this.glowSprites.has(hex)) {
+            const color = window.EffectTheme.parse(hex);
+            this.glowSprites.set(hex, window.EffectTheme.createGlowSprite(color, { size: 48 }));
         }
+        return this.glowSprites.get(hex);
     }
 
     createFirework() {
-        const firework = {
+        if (!this.canvas) return;
+        this.fireworks.push({
             x: Math.random() * this.canvas.width,
             y: this.canvas.height,
             targetY: Math.random() * this.canvas.height * 0.5 + 50,
-            vx: (Math.random() - 0.5) * 4,
-            vy: -Math.random() * 8 - 8,
+            vx: (Math.random() - 0.5) * 180,
+            vy: -(Math.random() * 420 + 480),
             color: this.colors[Math.floor(Math.random() * this.colors.length)],
-            exploded: false,
-            trail: []
-        };
-        
-        this.fireworks.push(firework);
+            trail: [],
+        });
     }
 
     createExplosion(x, y, color) {
-        const particleCount = 30 + Math.random() * 20;
-        
-        for (let i = 0; i < particleCount; i++) {
-            const angle = (Math.PI * 2 * i) / particleCount;
-            const velocity = Math.random() * 6 + 2;
-            
+        const count = Math.floor(30 + Math.random() * 20);
+        const sprite = this.getGlowSprite(color);
+        for (let index = 0; index < count; index += 1) {
+            const angle = (Math.PI * 2 * index) / count;
+            const velocity = Math.random() * 320 + 110;
             this.particles.push({
-                x: x,
-                y: y,
+                x,
+                y,
                 vx: Math.cos(angle) * velocity,
                 vy: Math.sin(angle) * velocity,
-                color: color,
+                sprite,
                 alpha: 1,
-                decay: Math.random() * 0.02 + 0.01,
-                size: Math.random() * 3 + 1
+                decay: Math.random() * 0.7 + 0.5,
+                size: Math.random() * 4 + 3,
             });
         }
     }
 
-    animate() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    render(dt) {
+        const ctx = this.ctx;
+        if (!ctx) return;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
-        // 更新烟花
-        for (let i = this.fireworks.length - 1; i >= 0; i--) {
-            const firework = this.fireworks[i];
-            
-            // 添加轨迹
-            firework.trail.push({ x: firework.x, y: firework.y });
-            if (firework.trail.length > 10) {
-                firework.trail.shift();
-            }
-            
-            // 绘制轨迹
-            this.ctx.strokeStyle = firework.color;
-            this.ctx.lineWidth = 2;
-            this.ctx.beginPath();
-            for (let j = 0; j < firework.trail.length; j++) {
-                const point = firework.trail[j];
-                if (j === 0) {
-                    this.ctx.moveTo(point.x, point.y);
-                } else {
-                    this.ctx.lineTo(point.x, point.y);
-                }
-            }
-            this.ctx.stroke();
-            
+        for (let index = this.fireworks.length - 1; index >= 0; index -= 1) {
+            const firework = this.fireworks[index];
             // 更新位置
-            firework.x += firework.vx;
-            firework.y += firework.vy;
-            firework.vy += 0.2; // 重力
-            
-            // 检查是否到达目标高度或开始下降
+            firework.x += firework.vx * dt;
+            firework.y += firework.vy * dt;
+            firework.vy += 420 * dt;
+            firework.trail.push({ x: firework.x, y: firework.y });
+            if (firework.trail.length > 10) firework.trail.shift();
+
+            ctx.strokeStyle = firework.color;
+            ctx.lineWidth = 2;
+            ctx.globalAlpha = 0.7;
+            ctx.beginPath();
+            for (let j = 0; j < firework.trail.length; j += 1) {
+                const point = firework.trail[j];
+                if (j === 0) ctx.moveTo(point.x, point.y);
+                else ctx.lineTo(point.x, point.y);
+            }
+            ctx.stroke();
+
             if (firework.y <= firework.targetY || firework.vy >= 0) {
                 this.createExplosion(firework.x, firework.y, firework.color);
-                this.fireworks.splice(i, 1);
+                this.fireworks.splice(index, 1);
             }
         }
 
-        // 更新粒子
-        for (let i = this.particles.length - 1; i >= 0; i--) {
-            const particle = this.particles[i];
-            
-            particle.x += particle.vx;
-            particle.y += particle.vy;
-            particle.vy += 0.1; // 重力
-            particle.alpha -= particle.decay;
-            
-            // 绘制粒子
-            this.ctx.save();
-            this.ctx.globalAlpha = particle.alpha;
-            this.ctx.fillStyle = particle.color;
-            this.ctx.beginPath();
-            this.ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-            this.ctx.fill();
-            this.ctx.restore();
-            
-            // 移除消失的粒子
+        for (let index = this.particles.length - 1; index >= 0; index -= 1) {
+            const particle = this.particles[index];
+            particle.x += particle.vx * dt;
+            particle.y += particle.vy * dt;
+            particle.vy += 180 * dt;
+            particle.alpha -= particle.decay * dt;
             if (particle.alpha <= 0) {
-                this.particles.splice(i, 1);
+                this.particles.splice(index, 1);
+                continue;
             }
+            const size = particle.size * 2.4 * (0.5 + particle.alpha * 0.55);
+            ctx.globalAlpha = particle.alpha;
+            ctx.drawImage(particle.sprite, particle.x - size / 2, particle.y - size / 2, size, size);
         }
-
-        this.animationId = requestAnimationFrame(() => this.animate());
+        ctx.globalAlpha = 1;
     }
 }
 
-// 导出效果类
 window.FireworksEffect = FireworksEffect;
