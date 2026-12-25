@@ -14,6 +14,7 @@ HTML 可以让命中请求直接跳过文章查询、封面预取、模板渲染
 """
 from __future__ import annotations
 
+import sys
 import threading
 import time
 from collections import OrderedDict
@@ -31,12 +32,12 @@ PUBLIC_CACHE_CONTROL = f"public, max-age=0, s-maxage={DEFAULT_TTL_SECONDS}"
 
 # 最多缓存多少个页面变体（分页、分类、标签、主题组合）。
 # 高流量站点文章与归档页数量更多，容量放大后避免热点条目被互相挤出。
-MAX_ENTRIES = 192
+MAX_ENTRIES = 128
 
-# 缓存 HTML 的总字符预算：单页通常几十 KB。
-# 注意这里按字符计数，中文页面的 str 实际占 2 字节/字符，8MB 字符约等于
-# 16MB 常驻；再叠加渲染期的临时字符串，单进程整页缓存的占用已经不小。
-MAX_TOTAL_CHARS = 8 * 1024 * 1024
+# 缓存 HTML 的实际 Python 对象字节预算。
+# 按 sys.getsizeof 统计真实占用，中文页面不再被字符数低估一半；
+# 8MB 预算足够吸收 20 秒窗口内的热点列表页，超出后按最久未用淘汰。
+MAX_TOTAL_BYTES = 8 * 1024 * 1024
 
 # 只有这些查询参数会改变列表页 HTML；?p= 旧链接探测、UTM 与跟踪参数一律忽略，
 # 否则每个变体都会占一个缓存条目并触发一次全量列表查询。
@@ -56,7 +57,7 @@ _CACHEABLE_PREFIXES = ("/archives", "/formats/")
 
 _lock = threading.Lock()
 _cache: "OrderedDict[str, tuple[float, str]]" = OrderedDict()
-_total_chars = 0
+_total_bytes = 0
 _version = 0
 
 
@@ -140,7 +141,7 @@ def get_cached_public_list_html(
             return None
         expires_at, html = entry
         if expires_at <= now:
-            _drop_entry(key)
+            _drop_entry_locked(key)
             return None
         _cache.move_to_end(key)
 
@@ -162,30 +163,54 @@ def store_public_list_html(
     if not is_cacheable_public_list_request(request):
         return
 
-    size = len(html)
-    if size > MAX_TOTAL_CHARS:
+    size = sys.getsizeof(html)
+    if size > MAX_TOTAL_BYTES:
         return
-    expires_at = time.monotonic() + max(1, int(ttl_seconds))
+    now = time.monotonic()
+    expires_at = now + max(1, int(ttl_seconds))
 
-    global _total_chars
+    global _total_bytes
     with _lock:
         if version != _version:
             return
+        # 过期条目必须主动清掉，否则一次性访问过的归档页即使 TTL 到期
+        # 也会一直留在字典里，长期累积成只增不减的常驻内存。
+        _prune_expired_locked(now)
         key = _build_cache_key(request, version)
-        _drop_entry(key)
+        _drop_entry_locked(key)
         _cache[key] = (expires_at, html)
-        _total_chars += size
-        while _cache and (len(_cache) > MAX_ENTRIES or _total_chars > MAX_TOTAL_CHARS):
+        _total_bytes += size
+        while _cache and (len(_cache) > MAX_ENTRIES or _total_bytes > MAX_TOTAL_BYTES):
             _, (_, removed_html) = _cache.popitem(last=False)
-            _total_chars -= len(removed_html)
+            _total_bytes -= sys.getsizeof(removed_html)
 
 
-def _drop_entry(key: str) -> None:
-    """移除指定条目并同步字符计数，调用方必须持有锁。"""
-    global _total_chars
+def _drop_entry_locked(key: str) -> None:
+    """移除指定条目并同步字节计数，调用方必须持有锁。"""
+    global _total_bytes
     entry = _cache.pop(key, None)
     if entry is not None:
-        _total_chars -= len(entry[1])
+        _total_bytes -= sys.getsizeof(entry[1])
+
+
+def _prune_expired_locked(now: float) -> int:
+    """清除所有过期条目，调用方必须持有锁，返回清理条数。"""
+    global _total_bytes
+    removed = 0
+    for key, (expires_at, _html) in list(_cache.items()):
+        if expires_at <= now:
+            _cache.pop(key, None)
+            removed += 1
+    if removed:
+        _total_bytes = sum(sys.getsizeof(entry[1]) for entry in _cache.values())
+    return removed
+
+
+def prune_expired_public_list_cache(now: Optional[float] = None) -> int:
+    """清理已过期的列表页缓存条目，返回清理条数。"""
+    current = time.monotonic() if now is None else now
+    with _lock:
+        return _prune_expired_locked(current)
 
 
 def apply_public_list_cache_headers(request: Request, response) -> None:
@@ -209,11 +234,11 @@ def apply_public_list_cache_headers(request: Request, response) -> None:
 
 def invalidate_public_list_cache() -> None:
     """文章内容变化后调用：递增版本并清空已有条目。"""
-    global _version, _total_chars
+    global _version, _total_bytes
     with _lock:
         _version += 1
         _cache.clear()
-        _total_chars = 0
+        _total_bytes = 0
 
 
 def clear_public_list_cache() -> None:
@@ -226,7 +251,7 @@ def cache_stats() -> dict:
     with _lock:
         return {
             "entries": len(_cache),
-            "chars": _total_chars,
+            "bytes": _total_bytes,
             "max_entries": MAX_ENTRIES,
-            "max_chars": MAX_TOTAL_CHARS,
+            "max_bytes": MAX_TOTAL_BYTES,
         }

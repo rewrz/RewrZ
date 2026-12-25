@@ -487,8 +487,8 @@ def _cache_footprints() -> list:
             stats = dict(loader() or {})
         except Exception:
             return
-        used = int(stats.get("chars", stats.get("bytes", 0)) or 0)
-        budget = int(stats.get("max_chars", stats.get("budget_bytes", 0)) or 0)
+        used = int(stats.get("bytes", 0) or 0)
+        budget = int(stats.get("max_bytes", stats.get("budget_bytes", 0)) or 0)
         footprints.append({
             "name": name,
             "entries": int(stats.get("entries", 0) or 0),

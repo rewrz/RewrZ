@@ -9,6 +9,7 @@ RSS订阅 API 模块
 5. RSS配置管理
 """
 import html
+import sys
 import threading
 import time
 from collections import OrderedDict
@@ -43,9 +44,9 @@ RSS_ITEMS_LIMIT_MAX = 100
 # 缓存随内容变更立即失效，不需要维护第二套失效链路。
 _RSS_CACHE_TTL_SECONDS = 60
 _RSS_CACHE_MAX_ENTRIES = 32
-_RSS_CACHE_MAX_CHARS = 2 * 1024 * 1024
+_RSS_CACHE_MAX_BYTES = 2 * 1024 * 1024
 _rss_cache: "OrderedDict[str, tuple[float, str]]" = OrderedDict()
-_rss_cache_chars = 0
+_rss_cache_bytes = 0
 _rss_cache_lock = threading.Lock()
 
 
@@ -71,12 +72,32 @@ def _build_feed_cache_key(
     )
 
 
-def _drop_feed_cache_entry(cache_key: str) -> None:
-    """移除条目并同步字符计数，调用方必须持有缓存锁。"""
-    global _rss_cache_chars
+def _drop_feed_cache_entry_locked(cache_key: str) -> None:
+    """移除条目并同步字节计数，调用方必须持有缓存锁。"""
+    global _rss_cache_bytes
     entry = _rss_cache.pop(cache_key, None)
     if entry is not None:
-        _rss_cache_chars -= len(entry[1])
+        _rss_cache_bytes -= sys.getsizeof(entry[1])
+
+
+def _prune_expired_locked(now: float) -> int:
+    """清除过期订阅源缓存条目，调用方必须持有缓存锁。"""
+    global _rss_cache_bytes
+    removed = 0
+    for cache_key, (expires_at, _xml) in list(_rss_cache.items()):
+        if expires_at <= now:
+            _rss_cache.pop(cache_key, None)
+            removed += 1
+    if removed:
+        _rss_cache_bytes = sum(sys.getsizeof(entry[1]) for entry in _rss_cache.values())
+    return removed
+
+
+def prune_expired_rss_feed_cache(now: Optional[float] = None) -> int:
+    """清理已过期的订阅源 XML 缓存，返回清理条数。"""
+    current = time.monotonic() if now is None else now
+    with _rss_cache_lock:
+        return _prune_expired_locked(current)
 
 
 def _read_feed_cache(cache_key: str) -> Optional[str]:
@@ -87,34 +108,36 @@ def _read_feed_cache(cache_key: str) -> Optional[str]:
             return None
         expires_at, xml = entry
         if expires_at <= now:
-            _drop_feed_cache_entry(cache_key)
+            _drop_feed_cache_entry_locked(cache_key)
             return None
         _rss_cache.move_to_end(cache_key)
         return xml
 
 
 def _write_feed_cache(cache_key: str, xml: str) -> None:
-    global _rss_cache_chars
-    size = len(xml)
-    if size <= 0 or size > _RSS_CACHE_MAX_CHARS:
+    global _rss_cache_bytes
+    size = sys.getsizeof(xml)
+    if size <= 0 or size > _RSS_CACHE_MAX_BYTES:
         return
+    now = time.monotonic()
     with _rss_cache_lock:
-        _drop_feed_cache_entry(cache_key)
-        _rss_cache[cache_key] = (time.monotonic() + _RSS_CACHE_TTL_SECONDS, xml)
-        _rss_cache_chars += size
+        _prune_expired_locked(now)
+        _drop_feed_cache_entry_locked(cache_key)
+        _rss_cache[cache_key] = (now + _RSS_CACHE_TTL_SECONDS, xml)
+        _rss_cache_bytes += size
         while _rss_cache and (
-            len(_rss_cache) > _RSS_CACHE_MAX_ENTRIES or _rss_cache_chars > _RSS_CACHE_MAX_CHARS
+            len(_rss_cache) > _RSS_CACHE_MAX_ENTRIES or _rss_cache_bytes > _RSS_CACHE_MAX_BYTES
         ):
             _, (_, removed_xml) = _rss_cache.popitem(last=False)
-            _rss_cache_chars -= len(removed_xml)
+            _rss_cache_bytes -= sys.getsizeof(removed_xml)
 
 
 def clear_rss_feed_cache() -> None:
     """清空订阅源 XML 缓存，供测试与配置重载使用。"""
-    global _rss_cache_chars
+    global _rss_cache_bytes
     with _rss_cache_lock:
         _rss_cache.clear()
-        _rss_cache_chars = 0
+        _rss_cache_bytes = 0
 
 
 def cache_stats() -> dict:
@@ -122,9 +145,9 @@ def cache_stats() -> dict:
     with _rss_cache_lock:
         return {
             "entries": len(_rss_cache),
-            "chars": _rss_cache_chars,
+            "bytes": _rss_cache_bytes,
             "max_entries": _RSS_CACHE_MAX_ENTRIES,
-            "max_chars": _RSS_CACHE_MAX_CHARS,
+            "max_bytes": _RSS_CACHE_MAX_BYTES,
         }
 
 

@@ -353,3 +353,117 @@ def test_avatar_and_variant_locks_are_bounded():
     # 同一个键必须落到同一把锁上，互斥语义不能因为条带化而丢失
     key = "d41d8cd98f00b204e9800998ecf8427e-128"
     assert media_api._get_avatar_fetch_lock(key) is media_api._get_avatar_fetch_lock(key)
+
+
+def _make_path_request(path: str) -> Request:
+    return Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": path,
+            "query_string": b"",
+            "headers": [(b"host", b"testserver")],
+            "scheme": "http",
+            "server": ("testserver", 80),
+            "client": ("203.0.113.9", 12345),
+        }
+    )
+
+
+def test_detail_cache_prunes_expired_entries_and_stays_within_byte_budget(monkeypatch):
+    """详情页缓存必须按真实字节限额，并能主动回收过期条目。"""
+    import time
+
+    from rewrz.core import public_detail_cache
+
+    public_detail_cache.clear_public_detail_cache()
+    monkeypatch.setattr(public_detail_cache, "MAX_TOTAL_BYTES", 24 * 1024)
+
+    for index in range(20):
+        request = _make_path_request(f"/article/cache-page-{index}")
+        html = f"<html><body>{'页面正文内容' * 300}</body>{index}-csrf-token</html>"
+        public_detail_cache.store_public_detail_html(
+            request,
+            html,
+            version=public_detail_cache.get_public_detail_cache_version(),
+            csrf_token=f"{index}-csrf-token",
+            content_id=index + 1,
+            ttl_seconds=60,
+        )
+
+    stats = public_detail_cache.cache_stats()
+    assert stats["entries"] > 0
+    assert stats["entries"] < 20
+    assert stats["bytes"] <= stats["max_bytes"] == 24 * 1024
+
+    # 过期条目无需新写入或同键访问，调用清理接口即可全部释放
+    removed = public_detail_cache.prune_expired_public_detail_cache(
+        now=time.monotonic() + 120
+    )
+    assert removed == stats["entries"]
+    after = public_detail_cache.cache_stats()
+    assert after["entries"] == 0
+    assert after["bytes"] == 0
+
+
+def test_list_cache_prunes_expired_entries_and_stays_within_byte_budget(monkeypatch):
+    """列表页缓存同样按字节收敛，且过期条目能被主动清理。"""
+    import time
+
+    from rewrz.core import public_list_cache
+
+    public_list_cache.invalidate_public_list_cache()
+    monkeypatch.setattr(public_list_cache, "MAX_TOTAL_BYTES", 24 * 1024)
+
+    for index in range(20):
+        html = f"<html><body>{'归档列表正文内容' * 300}</body>{index}</html>"
+        public_list_cache.store_public_list_html(
+            _make_request(),
+            html,
+            version=public_list_cache.get_public_list_cache_version(),
+            ttl_seconds=60,
+        )
+
+    stats = public_list_cache.cache_stats()
+    assert stats["entries"] > 0
+    assert stats["entries"] < 20
+    assert stats["bytes"] <= stats["max_bytes"] == 24 * 1024
+
+    removed = public_list_cache.prune_expired_public_list_cache(
+        now=time.monotonic() + 120
+    )
+    assert removed == stats["entries"]
+    after = public_list_cache.cache_stats()
+    assert after["entries"] == 0
+    assert after["bytes"] == 0
+
+
+def test_rss_cache_prunes_expired_entries_and_stays_within_byte_budget(monkeypatch):
+    """订阅源 XML 缓存按字节限额，过期条目可以单独清理。"""
+    import time
+
+    from rewrz.api import rss as rss_api
+
+    rss_api.clear_rss_feed_cache()
+    monkeypatch.setattr(rss_api, "_RSS_CACHE_MAX_BYTES", 16 * 1024)
+
+    for index in range(10):
+        rss_api._write_feed_cache(
+            f"feed-{index}",
+            f"<rss><channel>{'订阅源内容' * 300}</channel><item>{index}</item></rss>",
+        )
+
+    stats = rss_api.cache_stats()
+    assert stats["entries"] > 0
+    assert stats["entries"] < 10
+    assert stats["bytes"] <= stats["max_bytes"] == 16 * 1024
+
+    # 把条目时间整体拨到过期后再清理，避免依赖真实等待
+    with rss_api._rss_cache_lock:
+        for key, (expires_at, xml) in list(rss_api._rss_cache.items()):
+            rss_api._rss_cache[key] = (time.monotonic() - 1, xml)
+    removed = rss_api.prune_expired_rss_feed_cache()
+    assert removed == stats["entries"]
+    after = rss_api.cache_stats()
+    assert after["entries"] == 0
+    assert after["bytes"] == 0

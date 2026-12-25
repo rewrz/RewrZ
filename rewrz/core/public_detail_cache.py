@@ -17,6 +17,7 @@ HTML，可以让命中请求在 ``add_global_context`` 阶段直接返回，跳�
 """
 from __future__ import annotations
 
+import sys
 import threading
 import time
 from collections import OrderedDict
@@ -30,11 +31,12 @@ from .content_access import COMMENT_UNLOCK_COOKIE_PREFIX, POST_ACCESS_COOKIE_PRE
 DEFAULT_TTL_SECONDS = 20
 
 # 最多缓存多少个页面变体（文章 + 页面 + 主题组合）
-MAX_ENTRIES = 384
+MAX_ENTRIES = 128
 
-# 缓存 HTML 的总字符预算：按 8MB 字符（中文约 16MB 常驻）控制进程内存。
-# 详情页 TTL 只有 20 秒，预算给到几十 MB 只会让冷门长文长期占着内存不放。
-MAX_TOTAL_CHARS = 8 * 1024 * 1024
+# 缓存 HTML 的实际 Python 对象字节预算。
+# 之前按字符串字符数计数，中文页面每个字符在内存中占 2 字节，预算会被低估一半；
+# 这里改用 sys.getsizeof 按真实对象体积收口，8MB 足够吸收 20 秒窗口内的热点页面。
+MAX_TOTAL_BYTES = 8 * 1024 * 1024
 
 # CSRF 令牌占位符：命中缓存时替换为当前访客的令牌
 CSRF_TOKEN_PLACEHOLDER = "__REWRZ_CSRF_TOKEN__"
@@ -51,7 +53,7 @@ _SKIP_PATH_PREFIXES = ("/api/", "/static/", "/media/", "/installer")
 _lock = threading.Lock()
 # 条目结构：(过期时间, 带占位符的 HTML, 内容 ID)；内容 ID 用于命中时累加浏览量
 _cache: "OrderedDict[str, tuple[float, str, int]]" = OrderedDict()
-_total_chars = 0
+_total_bytes = 0
 _version = 0
 
 
@@ -120,7 +122,7 @@ def get_cached_public_detail_entry(
             return None
         expires_at, html, content_id = entry
         if expires_at <= now:
-            _drop_entry(key)
+            _drop_entry_locked(key)
             return None
         _cache.move_to_end(key)
     return html, content_id
@@ -143,8 +145,8 @@ def store_public_detail_html(
         return
 
     cached_html = html.replace(token, CSRF_TOKEN_PLACEHOLDER)
-    size = len(cached_html)
-    if size > MAX_TOTAL_CHARS:
+    size = sys.getsizeof(cached_html)
+    if size > MAX_TOTAL_BYTES:
         return
 
     try:
@@ -152,18 +154,22 @@ def store_public_detail_html(
     except (TypeError, ValueError):
         normalized_content_id = 0
 
-    expires_at = time.monotonic() + max(1, int(ttl_seconds))
-    global _total_chars
+    now = time.monotonic()
+    expires_at = now + max(1, int(ttl_seconds))
+    global _total_bytes
     with _lock:
         if version != _version:
             return
+        # 先清掉过期条目：低流量站点上一次性访问过的页面若不主动清理，
+        # 即使 TTL 已过也会一直占着内存，直到有新的写入把它挤出去。
+        _prune_expired_locked(now)
         key = _build_cache_key(request, version)
-        _drop_entry(key)
+        _drop_entry_locked(key)
         _cache[key] = (expires_at, cached_html, normalized_content_id)
-        _total_chars += size
-        while _cache and (len(_cache) > MAX_ENTRIES or _total_chars > MAX_TOTAL_CHARS):
+        _total_bytes += size
+        while _cache and (len(_cache) > MAX_ENTRIES or _total_bytes > MAX_TOTAL_BYTES):
             _, (_, removed_html, _) = _cache.popitem(last=False)
-            _total_chars -= len(removed_html)
+            _total_bytes -= sys.getsizeof(removed_html)
 
 
 def render_cached_public_detail_html(html: str, csrf_token: str) -> str:
@@ -200,21 +206,44 @@ def apply_public_detail_cache_headers(response) -> None:
     response.headers.setdefault("Cache-Control", "private, no-store")
 
 
-def _drop_entry(key: str) -> None:
-    """移除指定条目并同步字符计数，调用方必须持有锁。"""
-    global _total_chars
+def _drop_entry_locked(key: str) -> None:
+    """移除指定条目并同步字节计数，调用方必须持有锁。"""
+    global _total_bytes
     entry = _cache.pop(key, None)
     if entry is not None:
-        _total_chars -= len(entry[1])
+        _total_bytes -= sys.getsizeof(entry[1])
+
+
+def _prune_expired_locked(now: float) -> int:
+    """清除所有过期条目，调用方必须持有锁，返回清理条数。"""
+    global _total_bytes
+    removed = 0
+    for key, (expires_at, _html, _content_id) in list(_cache.items()):
+        if expires_at <= now:
+            _cache.pop(key, None)
+            removed += 1
+    if removed:
+        _total_bytes = sum(sys.getsizeof(entry[1]) for entry in _cache.values())
+    return removed
+
+
+def prune_expired_public_detail_cache(now: Optional[float] = None) -> int:
+    """清理已过期的详情页缓存条目，返回清理条数。
+
+    由空闲维护线程周期调用，也可在测试中显式传入时间点验证过期回收。
+    """
+    current = time.monotonic() if now is None else now
+    with _lock:
+        return _prune_expired_locked(current)
 
 
 def invalidate_public_detail_cache() -> None:
     """文章内容变化后调用：递增版本并清空已有条目。"""
-    global _version, _total_chars
+    global _version, _total_bytes
     with _lock:
         _version += 1
         _cache.clear()
-        _total_chars = 0
+        _total_bytes = 0
 
 
 def clear_public_detail_cache() -> None:
@@ -227,7 +256,7 @@ def cache_stats() -> dict:
     with _lock:
         return {
             "entries": len(_cache),
-            "chars": _total_chars,
+            "bytes": _total_bytes,
             "max_entries": MAX_ENTRIES,
-            "max_chars": MAX_TOTAL_CHARS,
+            "max_bytes": MAX_TOTAL_BYTES,
         }
