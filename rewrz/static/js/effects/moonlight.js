@@ -12,19 +12,19 @@ class MoonlightEffect {
         this.starSprite = null;
         this.stars = [];
         this.animationId = null;
-        this.themeSignature = '';
         this.width = 0;
         this.height = 0;
         this.elapsed = 0;
         this.lastTimestamp = performance.now();
         this.lastRenderAt = 0;
         this.pendingMs = 0;
-        this.frameCount = 0;
     }
 
     init() {
         this.createCanvas();
-        this.refreshTheme(true);
+        this.haloSprite = this.buildHaloSprite();
+        this.moonSprite = this.buildMoonSprite();
+        this.starSprite = this.buildStarSprite();
         this.generateStars();
         this.lastTimestamp = performance.now();
         this.animate();
@@ -63,31 +63,6 @@ class MoonlightEffect {
         this.canvas.height = this.height;
     }
 
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) {
-            return;
-        }
-        this.themeSignature = tokens.signature;
-        const { colors, isDark } = tokens;
-        const lightBase = isDark
-            ? window.EffectTheme.mix(colors.text, colors.background, 0.1)
-            : window.EffectTheme.mix(colors.background, colors.cardBg, 0.62);
-        this.moonColor = window.EffectTheme.mix(lightBase, colors.primary, isDark ? 0.2 : 0.26);
-        this.haloColor = window.EffectTheme.mix(colors.background, colors.primary, isDark ? 0.55 : 0.4);
-        this.starColor = window.EffectTheme.mix(lightBase, colors.primary, isDark ? 0.45 : 0.5);
-        this.craterColor = window.EffectTheme.mix(this.moonColor, colors.primary, 0.45);
-        this.isDark = isDark;
-
-        // 顶部氛围渐变直接交给 CSS 背景，逐帧只重绘月亮与星点
-        this.canvas.style.background = `linear-gradient(180deg, ` +
-            `${window.EffectTheme.rgba(colors.primary, isDark ? 0.14 : 0.08)} 0%, ` +
-            `${window.EffectTheme.rgba(colors.primary, 0)} 58%)`;
-        this.haloSprite = this.buildHaloSprite();
-        this.moonSprite = this.buildMoonSprite();
-        this.starSprite = this.buildStarSprite();
-    }
-
     buildHaloSprite() {
         const size = 256;
         const sprite = document.createElement('canvas');
@@ -95,9 +70,10 @@ class MoonlightEffect {
         sprite.height = size;
         const ctx = sprite.getContext('2d');
         const center = size / 2;
-        const color = this.haloColor;
+        // 月光暖金色固定，不随动态主题变色
+        const color = { r: 255, g: 244, b: 190 };
         const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
-        gradient.addColorStop(0, window.EffectTheme.rgba(color, 0.5));
+        gradient.addColorStop(0, window.EffectTheme.rgba(color, 0.45));
         gradient.addColorStop(0.28, window.EffectTheme.rgba(color, 0.2));
         gradient.addColorStop(0.62, window.EffectTheme.rgba(color, 0.06));
         gradient.addColorStop(1, window.EffectTheme.rgba(color, 0));
@@ -114,7 +90,9 @@ class MoonlightEffect {
         const ctx = sprite.getContext('2d');
         const center = size / 2;
         const radius = 48;
-        const lightBase = window.EffectTheme.mix(this.moonColor, this.starColor, 0.4);
+        const highlight = { r: 255, g: 253, b: 240 };
+        const body = { r: 255, g: 241, b: 191 };
+        const edge = { r: 245, g: 219, b: 143 };
 
         const gradient = ctx.createRadialGradient(
             center - radius * 0.28,
@@ -124,9 +102,9 @@ class MoonlightEffect {
             center,
             radius
         );
-        gradient.addColorStop(0, window.EffectTheme.rgba(window.EffectTheme.mix(this.moonColor, lightBase, 0.55), 1));
-        gradient.addColorStop(0.58, window.EffectTheme.rgba(this.moonColor, 1));
-        gradient.addColorStop(1, window.EffectTheme.rgba(window.EffectTheme.mix(this.moonColor, this.haloColor, 0.35), 1));
+        gradient.addColorStop(0, window.EffectTheme.rgba(highlight, 1));
+        gradient.addColorStop(0.58, window.EffectTheme.rgba(body, 1));
+        gradient.addColorStop(1, window.EffectTheme.rgba(edge, 1));
         ctx.fillStyle = gradient;
         ctx.beginPath();
         ctx.arc(center, center, radius, 0, Math.PI * 2);
@@ -138,7 +116,7 @@ class MoonlightEffect {
             [radius * 0.2, radius * 0.1, radius * 0.12],
             [radius * 0.02, -radius * 0.27, radius * 0.09],
         ];
-        ctx.fillStyle = window.EffectTheme.rgba(this.craterColor, 0.24);
+        ctx.fillStyle = 'rgba(220, 199, 138, 0.24)';
         craters.forEach(([offsetX, offsetY, craterRadius]) => {
             ctx.beginPath();
             ctx.arc(center + offsetX, center + offsetY, craterRadius, 0, Math.PI * 2);
@@ -154,10 +132,11 @@ class MoonlightEffect {
         sprite.height = size;
         const ctx = sprite.getContext('2d');
         const center = size / 2;
+        const color = { r: 255, g: 243, b: 210 };
         const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
-        gradient.addColorStop(0, window.EffectTheme.rgba(this.starColor, 0.95));
-        gradient.addColorStop(0.32, window.EffectTheme.rgba(this.starColor, 0.55));
-        gradient.addColorStop(1, window.EffectTheme.rgba(this.starColor, 0));
+        gradient.addColorStop(0, window.EffectTheme.rgba(color, 0.95));
+        gradient.addColorStop(0.32, window.EffectTheme.rgba(color, 0.55));
+        gradient.addColorStop(1, window.EffectTheme.rgba(color, 0));
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, size, size);
         return sprite;
@@ -192,11 +171,6 @@ class MoonlightEffect {
         this.pendingMs = 0;
         this.elapsed += stepMs / 1000;
 
-        this.frameCount += 1;
-        if (this.frameCount % 30 === 0) {
-            this.refreshTheme();
-        }
-
         const ctx = this.ctx;
         if (!ctx || !this.moonSprite || !this.haloSprite || !this.starSprite) {
             return;
@@ -209,7 +183,7 @@ class MoonlightEffect {
         for (let index = 0; index < this.stars.length; index += 1) {
             const star = this.stars[index];
             const twinkle = 0.55 + Math.sin(this.elapsed * star.speed + star.phase) * 0.45;
-            const alpha = star.alpha * twinkle * (this.isDark ? 1 : 0.42);
+            const alpha = star.alpha * twinkle;
             if (alpha <= 0.02) continue;
             ctx.globalAlpha = alpha;
             const x = star.nx * width;

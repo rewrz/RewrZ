@@ -9,13 +9,12 @@ class GearIconsEffect {
         this.items = [];
         this.sprite = null;
         this.runner = null;
-        this.themeSignature = '';
     }
 
     init() {
         this.canvas = window.EffectTheme.createCanvas('gear-icons-canvas', 9998);
         this.ctx = this.canvas.getContext('2d');
-        this.refreshTheme(true);
+        this.sprite = this.buildSprite();
         for (let index = 0; index < 14; index += 1) {
             const size = Math.random() * 12 + 18;
             this.items.push({
@@ -28,8 +27,7 @@ class GearIconsEffect {
             });
         }
         this.handleWindowResize = () => this.resizeCanvas();
-        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed, frame) => {
-            if (frame % 30 === 0) this.refreshTheme();
+        this.runner = window.EffectTheme.createRunner(30, (dt) => {
             this.render(dt);
         });
         this.runner.start();
@@ -44,13 +42,9 @@ class GearIconsEffect {
         this.runner = null;
     }
 
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) return;
-        this.themeSignature = tokens.signature;
-        const { colors, isDark } = tokens;
-        const base = window.EffectTheme.mix(colors.textMuted, colors.primary, 0.28);
-        const color = window.EffectTheme.mix(colors.background, base, isDark ? 0.85 : 0.72);
+    buildSprite() {
+        // 齿轮固定为工业金属灰蓝色，不随动态主题变色
+        const color = { r: 132, g: 148, b: 175 };
         const sprite = document.createElement('canvas');
         sprite.width = 96;
         sprite.height = 96;
@@ -72,7 +66,7 @@ class GearIconsEffect {
         ctx.beginPath();
         ctx.arc(0, 0, 11, 0, Math.PI * 2);
         ctx.stroke();
-        this.sprite = sprite;
+        return sprite;
     }
 
     resizeCanvas() {

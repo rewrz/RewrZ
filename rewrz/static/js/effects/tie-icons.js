@@ -9,19 +9,19 @@ class TieIconsEffect {
         this.items = [];
         this.sprites = [];
         this.runner = null;
-        this.themeSignature = '';
+        // 领带固定为经典蓝、深蓝、墨绿与石青配色，不随动态主题变色
+        this.palette = ['#2563eb', '#1d4ed8', '#0f766e', '#334155'];
     }
 
     init() {
         this.canvas = window.EffectTheme.createCanvas('tie-icons-canvas', 9998);
         this.ctx = this.canvas.getContext('2d');
-        this.refreshTheme(true);
+        this.sprites = this.palette.map((hex) => this.buildSprite(hex));
         for (let index = 0; index < 24; index += 1) {
             this.items.push(this.createItem(index > 10));
         }
         this.handleWindowResize = () => this.resizeCanvas();
-        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed, frame) => {
-            if (frame % 30 === 0) this.refreshTheme();
+        this.runner = window.EffectTheme.createRunner(30, (dt) => {
             this.render(dt);
         });
         this.runner.start();
@@ -36,22 +36,6 @@ class TieIconsEffect {
         this.runner = null;
     }
 
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) return;
-        this.themeSignature = tokens.signature;
-        const { colors, isDark } = tokens;
-        // 领带是服饰而非固定节俗物，配色跟随动态主题保持整体协调
-        const lightBase = isDark ? colors.text : colors.cardBg;
-        const palette = [
-            window.EffectTheme.mix(colors.background, colors.primary, isDark ? 0.72 : 0.78),
-            window.EffectTheme.mix(colors.background, colors.primary, isDark ? 0.52 : 0.6),
-            window.EffectTheme.mix(colors.background, colors.secondary, isDark ? 0.62 : 0.65),
-            window.EffectTheme.mix(colors.background, lightBase, isDark ? 0.28 : 0.35),
-        ];
-        this.sprites = palette.map((color) => this.buildSprite(window.EffectTheme.rgba(color, 0.92)));
-    }
-
     buildSprite(color) {
         const sprite = document.createElement('canvas');
         sprite.width = 64;
@@ -59,6 +43,7 @@ class TieIconsEffect {
         const ctx = sprite.getContext('2d');
         const size = 26;
         ctx.translate(32, 46);
+        ctx.globalAlpha = 0.92;
         ctx.fillStyle = color;
         ctx.beginPath();
         ctx.moveTo(0, -size);
@@ -80,7 +65,7 @@ class TieIconsEffect {
             rotation: (Math.random() - 0.5) * 0.35,
             spin: (Math.random() - 0.5) * 0.5,
             size: Math.random() * 8 + 16,
-            spriteIndex: Math.floor(Math.random() * 4),
+            spriteIndex: Math.floor(Math.random() * this.palette.length),
             alpha: Math.random() * 0.2 + 0.78,
         };
     }

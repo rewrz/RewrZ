@@ -9,19 +9,17 @@ class TangyuanEffect {
         this.items = [];
         this.sprite = null;
         this.runner = null;
-        this.themeSignature = '';
     }
 
     init() {
         this.canvas = window.EffectTheme.createCanvas('tangyuan-canvas', 9998);
         this.ctx = this.canvas.getContext('2d');
-        this.refreshTheme(true);
+        this.sprite = this.buildSprite();
         for (let index = 0; index < 18; index += 1) {
             this.items.push(this.createTangyuan());
         }
         this.handleWindowResize = () => this.resizeCanvas();
-        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed, frame) => {
-            if (frame % 30 === 0) this.refreshTheme();
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => {
             this.render(elapsed);
         });
         this.runner.start();
@@ -36,24 +34,18 @@ class TangyuanEffect {
         this.runner = null;
     }
 
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) return;
-        this.themeSignature = tokens.signature;
-        const { colors, isDark } = tokens;
-        // 汤圆本体为白色糯米语义色；用主题文字色做淡淡轮廓，浅色背景上也能辨认
-        const body = tokens.isDark ? window.EffectTheme.mix(colors.background, colors.text, 0.72) : '#fff9ef';
-        const shade = tokens.isDark
-            ? window.EffectTheme.mix(body, colors.background, 0.3)
-            : window.EffectTheme.mix(window.EffectTheme.parse('#fff9ef'), colors.text, 0.12);
-        const outline = window.EffectTheme.rgba(colors.text, isDark ? 0.16 : 0.28);
+    buildSprite() {
+        // 汤圆固定为白色糯米与暖灰轮廓，不随动态主题变色
+        const body = { r: 255, g: 249, b: 239 };
+        const shade = { r: 230, g: 220, b: 210 };
+        const outline = 'rgba(168, 154, 136, 0.55)';
         const sprite = document.createElement('canvas');
         sprite.width = 96;
         sprite.height = 96;
         const ctx = sprite.getContext('2d');
         const center = 48;
         const radius = 30;
-        ctx.fillStyle = body;
+        ctx.fillStyle = window.EffectTheme.rgba(body, 1);
         ctx.beginPath();
         ctx.arc(center, center, radius, 0, Math.PI * 2);
         ctx.fill();
@@ -68,7 +60,7 @@ class TangyuanEffect {
         ctx.beginPath();
         ctx.ellipse(center - radius * 0.32, center - radius * 0.36, radius * 0.28, radius * 0.2, -0.5, 0, Math.PI * 2);
         ctx.fill();
-        this.sprite = sprite;
+        return sprite;
     }
 
     createTangyuan() {

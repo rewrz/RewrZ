@@ -10,20 +10,26 @@ class DumplingsEffect {
         this.items = [];
         this.sprite = null;
         this.animationId = null;
-        this.themeSignature = '';
         this.width = 0;
         this.height = 0;
         this.elapsed = 0;
         this.lastTimestamp = performance.now();
         this.lastRenderAt = 0;
         this.pendingMs = 0;
-        this.frameCount = 0;
         this.itemCount = 20;
     }
 
     init() {
         this.createCanvas();
-        this.refreshTheme(true);
+        // 饺子固定为暖白面皮与浅棕褶皱，不随动态主题变色
+        this.spriteColors = {
+            highlight: { r: 255, g: 255, b: 255 },
+            body: { r: 251, g: 245, b: 234 },
+            shade: { r: 232, g: 221, b: 202 },
+            outline: { r: 201, g: 184, b: 158 },
+            crease: { r: 185, g: 165, b: 136 },
+        };
+        this.sprite = this.buildSprite();
         for (let index = 0; index < this.itemCount; index += 1) {
             this.items.push(this.createItem(false));
         }
@@ -69,29 +75,6 @@ class DumplingsEffect {
             item.x *= ratioX;
             item.y *= ratioY;
         });
-    }
-
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) {
-            return;
-        }
-        this.themeSignature = tokens.signature;
-        const { colors, isDark } = tokens;
-        // 饺子主体取浅色面皮基调：浅色主题偏卡片白，深色主题偏文字浅色，保证两种主题下都有轮廓感
-        const body = isDark
-            ? window.EffectTheme.mix(colors.background, colors.text, 0.58)
-            : window.EffectTheme.mix(colors.background, colors.cardBg, 0.85);
-        this.spriteColors = {
-            body,
-            highlight: isDark
-                ? window.EffectTheme.mix(body, colors.text, 0.45)
-                : window.EffectTheme.mix(body, colors.cardBg, 0.7),
-            shade: window.EffectTheme.mix(body, colors.background, isDark ? 0.35 : 0.12),
-            outline: window.EffectTheme.mix(body, colors.text, isDark ? 0.4 : 0.35),
-            crease: window.EffectTheme.mix(body, colors.text, isDark ? 0.3 : 0.22),
-        };
-        this.sprite = this.buildSprite();
     }
 
     buildSprite() {
@@ -183,11 +166,6 @@ class DumplingsEffect {
         this.pendingMs = 0;
         const dt = stepMs / 1000;
         this.elapsed += dt;
-
-        this.frameCount += 1;
-        if (this.frameCount % 60 === 0) {
-            this.refreshTheme();
-        }
 
         const ctx = this.ctx;
         const sprite = this.sprite;

@@ -9,7 +9,6 @@ class BalloonsEffect {
         this.balloons = [];
         this.sprites = [];
         this.runner = null;
-        this.themeSignature = '';
         // 气球本体颜色属于节日语义色，不跟随主题改变
         this.palette = ['#ff6b6b', '#ffd166', '#4ecdc4', '#6ea8fe', '#c77dff', '#ff8fab'];
     }
@@ -17,11 +16,11 @@ class BalloonsEffect {
     init() {
         this.canvas = window.EffectTheme.createCanvas('balloons-canvas', 9998);
         this.ctx = this.canvas.getContext('2d');
-        this.refreshTheme(true);
+        const highlight = { r: 255, g: 255, b: 255 };
+        this.sprites = this.palette.map((hex) => this.buildSprite(hex, highlight));
         this.generateBalloons();
         this.handleWindowResize = () => this.resizeCanvas();
-        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed, frame) => {
-            if (frame % 30 === 0) this.refreshTheme();
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => {
             this.render(dt, elapsed);
         });
         this.runner.start();
@@ -34,14 +33,6 @@ class BalloonsEffect {
         this.balloons = [];
         this.sprites = [];
         this.runner = null;
-    }
-
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) return;
-        this.themeSignature = tokens.signature;
-        const highlight = tokens.isDark ? tokens.colors.text : tokens.colors.cardBg;
-        this.sprites = this.palette.map((hex) => this.buildSprite(hex, highlight));
     }
 
     buildSprite(hex, highlight) {
@@ -125,8 +116,8 @@ class BalloonsEffect {
             const height = 128 * balloon.scale;
             ctx.drawImage(sprite, x - width / 2, balloon.y, width, height);
 
-            // 气球线
-            ctx.strokeStyle = window.EffectTheme.rgba(window.EffectTheme.getTokens().colors.textMuted, 0.4);
+            // 气球线固定为中性浅灰，不随动态主题变色
+            ctx.strokeStyle = 'rgba(168, 176, 190, 0.55)';
             ctx.lineWidth = 1.1;
             ctx.beginPath();
             ctx.moveTo(x, balloon.y + height * 0.86);

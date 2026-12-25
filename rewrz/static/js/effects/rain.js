@@ -8,17 +8,16 @@ class RainEffect {
         this.ctx = null;
         this.raindrops = [];
         this.runner = null;
-        this.themeSignature = '';
     }
 
     init() {
         this.canvas = window.EffectTheme.createCanvas('rain-canvas', 9999);
         this.ctx = this.canvas.getContext('2d');
-        this.refreshTheme(true);
+        // 雨丝固定为浅天蓝色，不随动态主题变色
+        this.rainColor = 'rgba(135, 206, 235, 0.6)';
         this.generateRaindrops();
         this.handleWindowResize = () => this.resizeCanvas();
-        this.runner = window.EffectTheme.createRunner(45, (dt, elapsed, frame) => {
-            if (frame % 45 === 0) this.refreshTheme();
+        this.runner = window.EffectTheme.createRunner(45, (dt) => {
             this.render(dt);
         });
         this.runner.start();
@@ -30,16 +29,6 @@ class RainEffect {
         this.canvas = null;
         this.raindrops = [];
         this.runner = null;
-    }
-
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) return;
-        this.themeSignature = tokens.signature;
-        const { colors, isDark } = tokens;
-        // 雨水为中性自然元素，按主题明暗取色，避免浅色背景上看不见雨丝
-        const color = window.EffectTheme.mix(colors.background, colors.textMuted, isDark ? 0.62 : 0.5);
-        this.rainColor = window.EffectTheme.rgba(color, isDark ? 0.55 : 0.42);
     }
 
     createDrop(fromTop = false) {

@@ -9,13 +9,12 @@ class StarsEffect {
         this.stars = [];
         this.sprite = null;
         this.runner = null;
-        this.themeSignature = '';
     }
 
     init() {
         this.canvas = window.EffectTheme.createCanvas('stars-canvas', 9997);
         this.ctx = this.canvas.getContext('2d');
-        this.refreshTheme(true);
+        this.sprite = this.buildSprite();
         this.generateStars();
         this.handleWindowResize = () => {
             if (!this.canvas) return;
@@ -23,8 +22,7 @@ class StarsEffect {
             this.canvas.height = window.innerHeight;
             this.generateStars();
         };
-        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed, frame) => {
-            if (frame % 30 === 0) this.refreshTheme();
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => {
             this.render(elapsed);
         });
         this.runner.start();
@@ -39,17 +37,10 @@ class StarsEffect {
         this.runner = null;
     }
 
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) return;
-        this.themeSignature = tokens.signature;
-        const { colors, isDark } = tokens;
-        this.isDark = isDark;
-        const lightBase = isDark ? colors.text : window.EffectTheme.mix(colors.background, colors.cardBg, 0.6);
-        const warm = window.EffectTheme.mix(colors.primary, colors.border, 0.35);
-        const starColor = window.EffectTheme.mix(lightBase, warm, isDark ? 0.38 : 0.5);
-        const coreColor = window.EffectTheme.mix(lightBase, colors.primary, 0.12);
-
+    buildSprite() {
+        // 星光固定为暖金与暖白，不随动态主题变色
+        const starColor = { r: 255, g: 231, b: 168 };
+        const coreColor = { r: 255, g: 247, b: 227 };
         const sprite = document.createElement('canvas');
         sprite.width = 64;
         sprite.height = 64;
@@ -73,7 +64,7 @@ class StarsEffect {
         ctx.beginPath();
         ctx.arc(32, 32, 2.6, 0, Math.PI * 2);
         ctx.fill();
-        this.sprite = sprite;
+        return sprite;
     }
 
     generateStars() {
@@ -95,12 +86,11 @@ class StarsEffect {
         const ctx = this.ctx;
         if (!ctx || !this.sprite) return;
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        const visibility = this.isDark ? 1 : 0.42;
         for (let index = 0; index < this.stars.length; index += 1) {
             const star = this.stars[index];
             const flicker = 0.72 + Math.sin(elapsed * star.pulse + star.phase) * 0.28;
             const size = star.radius * 9 * flicker;
-            ctx.globalAlpha = star.alpha * visibility * (0.8 + flicker * 0.2);
+            ctx.globalAlpha = star.alpha * (0.82 + flicker * 0.18);
             ctx.drawImage(this.sprite, star.x - size / 2, star.y - size / 2, size, size);
         }
         ctx.globalAlpha = 1;

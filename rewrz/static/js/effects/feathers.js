@@ -9,19 +9,17 @@ class FeathersEffect {
         this.items = [];
         this.sprite = null;
         this.runner = null;
-        this.themeSignature = '';
     }
 
     init() {
         this.canvas = window.EffectTheme.createCanvas('feathers-canvas', 9998);
         this.ctx = this.canvas.getContext('2d');
-        this.refreshTheme(true);
+        this.sprite = this.buildSprite();
         for (let index = 0; index < 32; index += 1) {
             this.items.push(this.createItem(index > 14));
         }
         this.handleWindowResize = () => this.resizeCanvas();
-        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed, frame) => {
-            if (frame % 30 === 0) this.refreshTheme();
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => {
             this.render(dt, elapsed);
         });
         this.runner.start();
@@ -36,20 +34,19 @@ class FeathersEffect {
         this.runner = null;
     }
 
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) return;
-        this.themeSignature = tokens.signature;
-        const { colors, isDark } = tokens;
-        // 羽毛为中性浅色，随主题调整明暗保证浅色背景可见
-        const color = window.EffectTheme.mix(colors.background, colors.text, isDark ? 0.78 : 0.32);
-        const spine = window.EffectTheme.mix(color, colors.primary, 0.35);
+    buildSprite() {
+        // 羽毛固定为柔和暖白与浅米色羽轴，不随动态主题变色
+        const color = { r: 248, g: 241, b: 236 };
+        const spine = { r: 217, g: 203, b: 189 };
         const sprite = document.createElement('canvas');
         sprite.width = 40;
         sprite.height = 64;
         const ctx = sprite.getContext('2d');
-        ctx.strokeStyle = window.EffectTheme.rgba(color, 0.9);
-        ctx.fillStyle = window.EffectTheme.rgba(color, 0.45);
+        ctx.save();
+        ctx.shadowColor = 'rgba(150, 135, 120, 0.35)';
+        ctx.shadowBlur = 3;
+        ctx.strokeStyle = window.EffectTheme.rgba(color, 0.92);
+        ctx.fillStyle = window.EffectTheme.rgba(color, 0.55);
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(20, 4);
@@ -60,6 +57,7 @@ class FeathersEffect {
         ctx.moveTo(20, 4);
         ctx.lineTo(20, 60);
         ctx.stroke();
+        ctx.restore();
         ctx.strokeStyle = window.EffectTheme.rgba(spine, 0.65);
         ctx.lineWidth = 0.8;
         for (let y = 12; y < 54; y += 6) {
@@ -71,7 +69,7 @@ class FeathersEffect {
             ctx.lineTo(20 - half * 0.9, y + 2.5);
             ctx.stroke();
         }
-        this.sprite = sprite;
+        return sprite;
     }
 
     createItem(fromTop = false) {

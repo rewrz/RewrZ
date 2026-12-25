@@ -10,20 +10,18 @@ class SnowEffect {
         this.flakes = [];
         this.animationId = null;
         this.sprite = null;
-        this.themeSignature = '';
         this.width = 0;
         this.height = 0;
         this.elapsed = 0;
         this.lastTimestamp = performance.now();
         this.lastRenderAt = 0;
         this.pendingMs = 0;
-        this.frameCount = 0;
         this.maxFlakes = 72;
     }
 
     init() {
         this.createCanvas();
-        this.refreshTheme(true);
+        this.sprite = this.buildFlakeSprite();
         this.generateFlakes();
         this.lastTimestamp = performance.now();
         this.animate();
@@ -69,21 +67,6 @@ class SnowEffect {
         });
     }
 
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) {
-            return;
-        }
-        this.themeSignature = tokens.signature;
-        // 浅色主题下纯白雪片几乎不可见，统一取主题主色与背景色的中间调保证对比度
-        this.flakeColor = window.EffectTheme.mix(
-            tokens.colors.background,
-            tokens.colors.primary,
-            tokens.isDark ? 0.68 : 0.5
-        );
-        this.sprite = this.buildFlakeSprite();
-    }
-
     buildFlakeSprite() {
         const size = 48;
         const sprite = document.createElement('canvas');
@@ -92,18 +75,25 @@ class SnowEffect {
         const ctx = sprite.getContext('2d');
         const center = size / 2;
         const radius = size * 0.34;
-        const color = this.flakeColor;
+        // 雪花固定为白色，仅用冷色柔光与阴影保证浅色背景下的轮廓可见
+        const color = { r: 255, g: 255, b: 255 };
+        const glowColor = { r: 210, g: 226, b: 250 };
 
-        // 柔光底
+        // 冷白柔光底
         const glow = ctx.createRadialGradient(center, center, 0, center, center, center);
-        glow.addColorStop(0, window.EffectTheme.rgba(color, 0.5));
-        glow.addColorStop(0.55, window.EffectTheme.rgba(color, 0.14));
-        glow.addColorStop(1, window.EffectTheme.rgba(color, 0));
+        glow.addColorStop(0, window.EffectTheme.rgba(glowColor, 0.42));
+        glow.addColorStop(0.55, window.EffectTheme.rgba(glowColor, 0.14));
+        glow.addColorStop(1, window.EffectTheme.rgba(glowColor, 0));
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, size, size);
 
+        // 仅在生成精灵时使用阴影，保证白色雪花在浅色主题下也能辨认
+        ctx.save();
+        ctx.shadowColor = 'rgba(120, 150, 195, 0.55)';
+        ctx.shadowBlur = 4;
+
         // 六角枝干
-        ctx.strokeStyle = window.EffectTheme.rgba(color, 0.95);
+        ctx.strokeStyle = window.EffectTheme.rgba(color, 0.96);
         ctx.lineWidth = 1.5;
         ctx.lineCap = 'round';
         for (let index = 0; index < 6; index += 1) {
@@ -131,6 +121,7 @@ class SnowEffect {
         ctx.beginPath();
         ctx.arc(center, center, radius * 0.22, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
         return sprite;
     }
 
@@ -172,11 +163,6 @@ class SnowEffect {
         this.pendingMs = 0;
         const dt = stepMs / 1000;
         this.elapsed += dt;
-
-        this.frameCount += 1;
-        if (this.frameCount % 60 === 0) {
-            this.refreshTheme();
-        }
 
         const ctx = this.ctx;
         const sprite = this.sprite;

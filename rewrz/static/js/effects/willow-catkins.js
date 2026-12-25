@@ -9,19 +9,17 @@ class WillowCatkinsEffect {
         this.items = [];
         this.sprite = null;
         this.runner = null;
-        this.themeSignature = '';
     }
 
     init() {
         this.canvas = window.EffectTheme.createCanvas('willow-catkins-canvas', 9998);
         this.ctx = this.canvas.getContext('2d');
-        this.refreshTheme(true);
+        this.sprite = this.buildSprite();
         for (let index = 0; index < 44; index += 1) {
             this.items.push(this.createItem(index > 16));
         }
         this.handleWindowResize = () => this.resizeCanvas();
-        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed, frame) => {
-            if (frame % 30 === 0) this.refreshTheme();
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => {
             this.render(dt, elapsed);
         });
         this.runner.start();
@@ -36,13 +34,10 @@ class WillowCatkinsEffect {
         this.runner = null;
     }
 
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) return;
-        this.themeSignature = tokens.signature;
-        const { colors, isDark } = tokens;
-        const color = window.EffectTheme.mix(colors.background, colors.text, isDark ? 0.78 : 0.3);
-        const glowColor = window.EffectTheme.mix(color, colors.background, isDark ? 0.25 : 0.5);
+    buildSprite() {
+        // 柳絮固定为白色绒絮，不随动态主题变色
+        const color = { r: 242, g: 246, b: 244 };
+        const glowColor = { r: 255, g: 255, b: 255 };
         const sprite = document.createElement('canvas');
         sprite.width = 48;
         sprite.height = 56;
@@ -63,7 +58,7 @@ class WillowCatkinsEffect {
         ctx.beginPath();
         ctx.arc(0, 8, 5.5, 0, Math.PI * 2);
         ctx.fill();
-        this.sprite = sprite;
+        return sprite;
     }
 
     createItem(fromTop = false) {

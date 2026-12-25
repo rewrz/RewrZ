@@ -10,20 +10,21 @@ class FloatingLightsEffect {
         this.lights = [];
         this.sprites = [];
         this.animationId = null;
-        this.themeSignature = '';
         this.width = 0;
         this.height = 0;
         this.elapsed = 0;
         this.lastTimestamp = performance.now();
         this.lastRenderAt = 0;
         this.pendingMs = 0;
-        this.frameCount = 0;
         this.lightCount = 22;
+        // 光点固定为暖金灯光色，不随主题改变
+        this.palette = ['#ffdca8', '#ffefc9', '#ffe0a3', '#fff4d8'];
     }
 
     init() {
         this.createCanvas();
-        this.refreshTheme(true);
+        const core = { r: 255, g: 252, b: 235 };
+        this.sprites = this.palette.map((hex) => this.buildLightSprite(window.EffectTheme.parse(hex), core));
         this.generateLights();
         this.lastTimestamp = performance.now();
         this.animate();
@@ -69,34 +70,13 @@ class FloatingLightsEffect {
         });
     }
 
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) {
-            return;
-        }
-        this.themeSignature = tokens.signature;
-        const { colors, isDark } = tokens;
-        const lightBase = isDark
-            ? window.EffectTheme.mix(colors.text, colors.background, 0.12)
-            : window.EffectTheme.mix(colors.background, colors.cardBg, 0.6);
-        const palette = [
-            window.EffectTheme.mix(lightBase, colors.primary, isDark ? 0.32 : 0.4),
-            window.EffectTheme.mix(lightBase, colors.primary, isDark ? 0.14 : 0.22),
-            window.EffectTheme.mix(lightBase, colors.secondary, isDark ? 0.32 : 0.28),
-            window.EffectTheme.mix(lightBase, colors.textLight, isDark ? 0.22 : 0.16),
-        ];
-        // 预渲染光晕精灵，替代逐帧 shadowBlur（画布阴影模糊开销极高）
-        this.sprites = palette.map((color) => this.buildLightSprite(color, lightBase));
-    }
-
-    buildLightSprite(color, lightBase) {
+    buildLightSprite(color, core) {
         const size = 96;
         const sprite = document.createElement('canvas');
         sprite.width = size;
         sprite.height = size;
         const ctx = sprite.getContext('2d');
         const center = size / 2;
-        const core = window.EffectTheme.mix(color, lightBase, 0.5);
         const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
         gradient.addColorStop(0, window.EffectTheme.rgba(core, 1));
         gradient.addColorStop(0.14, window.EffectTheme.rgba(core, 0.82));
@@ -119,7 +99,7 @@ class FloatingLightsEffect {
             swaySpeed: Math.random() * 0.5 + 0.25,
             phase: Math.random() * Math.PI * 2,
             alpha: Math.random() * 0.34 + 0.4,
-            spriteIndex: Math.floor(Math.random() * 4),
+            spriteIndex: Math.floor(Math.random() * this.palette.length),
         };
     }
 
@@ -145,11 +125,6 @@ class FloatingLightsEffect {
         this.pendingMs = 0;
         const dt = stepMs / 1000;
         this.elapsed += dt;
-
-        this.frameCount += 1;
-        if (this.frameCount % 30 === 0) {
-            this.refreshTheme();
-        }
 
         const ctx = this.ctx;
         if (!ctx || this.sprites.length === 0) {

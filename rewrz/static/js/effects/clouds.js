@@ -10,20 +10,18 @@ class CloudsEffect {
         this.clouds = [];
         this.sprites = null;
         this.animationId = null;
-        this.themeSignature = '';
         this.width = 0;
         this.height = 0;
         this.elapsed = 0;
         this.lastTimestamp = performance.now();
         this.lastRenderAt = 0;
         this.pendingMs = 0;
-        this.frameCount = 0;
         this.spriteAspect = 200 / 360;
     }
 
     init() {
         this.createCanvas();
-        this.refreshTheme(true);
+        this.sprites = [this.buildCloudSprite(0), this.buildCloudSprite(1)];
         this.generateClouds();
         this.lastTimestamp = performance.now();
         this.animate();
@@ -69,22 +67,6 @@ class CloudsEffect {
         });
     }
 
-    refreshTheme(force = false) {
-        const tokens = window.EffectTheme.getTokens(force);
-        if (!force && tokens.signature === this.themeSignature) {
-            return;
-        }
-        this.themeSignature = tokens.signature;
-        // 云雾取背景与文字色的中间调，并混入少量主色，保证浅色/深色主题下都柔和可见
-        const base = window.EffectTheme.mix(
-            tokens.colors.background,
-            tokens.colors.text,
-            tokens.isDark ? 0.46 : 0.3
-        );
-        this.cloudColor = window.EffectTheme.mix(base, tokens.colors.primary, 0.16);
-        this.sprites = [this.buildCloudSprite(0), this.buildCloudSprite(1)];
-    }
-
     buildCloudSprite(variant) {
         const width = 360;
         const height = 200;
@@ -92,7 +74,8 @@ class CloudsEffect {
         sprite.width = width;
         sprite.height = height;
         const ctx = sprite.getContext('2d');
-        const color = this.cloudColor;
+        // 云雾固定为柔和白色，不随动态主题变色
+        const color = { r: 255, g: 255, b: 255 };
         // 预渲染云团：逐帧只做一次 drawImage，避免每帧重建大量径向渐变
         const blobs = variant === 0
             ? [[0.24, 0.62, 0.3], [0.42, 0.44, 0.4], [0.6, 0.52, 0.34], [0.77, 0.64, 0.26], [0.5, 0.7, 0.32]]
@@ -146,11 +129,6 @@ class CloudsEffect {
         this.pendingMs = 0;
         const dt = stepMs / 1000;
         this.elapsed += dt;
-
-        this.frameCount += 1;
-        if (this.frameCount % 30 === 0) {
-            this.refreshTheme();
-        }
 
         const ctx = this.ctx;
         if (!ctx || !this.sprites) {
