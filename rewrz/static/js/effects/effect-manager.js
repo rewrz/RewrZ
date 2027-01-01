@@ -300,6 +300,15 @@ class EffectManager {
         window.EffectSound.setVisible(hasSoundEffect);
     }
 
+    buildEffectScriptUrl(scriptFileName) {
+        const assetPath = `js/effects/${scriptFileName}`;
+        const versions = window.__STATIC_ASSET_VERSIONS__ || {};
+        const version = versions[assetPath];
+        const url = `/static/${assetPath}`;
+        // 带上文件时间戳版本号，避免浏览器或 CDN 继续使用缓存的旧特效脚本
+        return version ? `${url}?v=${encodeURIComponent(version)}` : url;
+    }
+
     async loadEffect(effectName) {
         if (this.loadedScripts.has(effectName)) {
             return true;
@@ -318,7 +327,7 @@ class EffectManager {
 
         try {
             const script = document.createElement('script');
-            script.src = `/static/js/effects/${scriptFileName}`;
+            script.src = this.buildEffectScriptUrl(scriptFileName);
             script.setAttribute('data-effect', effectName);
             const loader = new Promise((resolve) => {
                 script.onload = () => {

@@ -404,6 +404,8 @@
     window.__EFFECT_SCENE_OPTIONS__ = {{ effect_scene_options | tojson }};
     window.__EFFECT_OPTIONS__ = {{ effect_options | tojson }};
     window.__PUBLIC_HOLIDAY_CATALOG_YEAR__ = {{ public_holiday_catalog_year | tojson }};
+    // 动态加载的特效脚本与音效需要同一版本的 ?v=，避免浏览器或 CDN 继续使用旧缓存
+    window.__STATIC_ASSET_VERSIONS__ = {{ static_asset_versions('js/effects', 'audio/effects') | tojson }};
 </script>
 <script src="{{ static_asset(request, 'js/effects/effect-sound.js') }}" defer></script>
 <script src="{{ static_asset(request, 'js/effects/effect-manager.js') }}" defer></script>

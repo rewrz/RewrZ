@@ -11,7 +11,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
+from functools import lru_cache
 from typing import Any, Dict, Iterable, List, Optional
 from uuid import uuid4
 
@@ -516,19 +517,62 @@ def _resolve_lunar_fixed_date_in_year(year: int, date_rule: Dict[str, Any]) -> d
     return matched_dates[0]
 
 
-def _resolve_solar_term_date_in_year(year: int, term_name: str) -> date:
-    current = date(year, 1, 1)
-    end = date(year, 12, 31)
-    while current <= end:
-        current_lunar = Lunar.fromSolar(Solar.fromYmd(current.year, current.month, current.day)).getJieQi()
-        if current_lunar == term_name:
-            return current
-        current += timedelta(days=1)
+# getJieQiTable() 在跨年边界会以拼音大写键返回部分节气（如 DONG_ZHI），这里统一映射回中文节气名
+_SOLAR_TERM_PINYIN_NAMES = {
+    "DA_XUE": "大雪",
+    "DONG_ZHI": "冬至",
+    "XIAO_HAN": "小寒",
+    "DA_HAN": "大寒",
+    "LI_CHUN": "立春",
+    "YU_SHUI": "雨水",
+    "JING_ZHE": "惊蛰",
+}
 
-    raise ValueError(f"无法在公历 {year} 年内解析节气: {term_name}")
+
+@lru_cache(maxsize=16)
+def _solar_term_dates_in_year(year: int) -> Dict[str, date]:
+    """一次性取出公历年内 24 个节气的日期，避免逐日扫描 365 天的高耗时计算。"""
+    table = Solar.fromYmd(year, 7, 1).getLunar().getJieQiTable()
+    term_dates: Dict[str, date] = {}
+    for key, solar in table.items():
+        if solar is None or int(solar.getYear()) != year:
+            continue
+        term_name = _SOLAR_TERM_PINYIN_NAMES.get(str(key), str(key))
+        term_dates[term_name] = date(int(solar.getYear()), int(solar.getMonth()), int(solar.getDay()))
+    return term_dates
+
+
+def _resolve_solar_term_date_in_year(year: int, term_name: str) -> date:
+    term_date = _solar_term_dates_in_year(year).get(term_name)
+    if term_date is None:
+        raise ValueError(f"无法在公历 {year} 年内解析节气: {term_name}")
+    return term_date
+
+
+def _freeze_date_rule(date_rule: Dict[str, Any]) -> Optional[tuple]:
+    """把日期规则转换为可哈希的缓存键；含不可哈希值时返回 None，退化为不缓存。"""
+    try:
+        frozen = tuple(sorted((str(key), value) for key, value in date_rule.items()))
+        hash(frozen)
+    except TypeError:
+        return None
+    return frozen
+
+
+@lru_cache(maxsize=512)
+def _resolve_rule_to_date_cached(year: int, calendar_type: str, frozen_rule: tuple) -> date:
+    return _resolve_rule_to_date_uncached(year, calendar_type, dict(frozen_rule))
 
 
 def _resolve_rule_to_date(year: int, calendar_type: str, date_rule: Dict[str, Any]) -> date:
+    """按 (年份, 规则类型, 规则内容) 缓存解析结果，避免每次请求重复推算农历/节气日期。"""
+    frozen_rule = _freeze_date_rule(date_rule)
+    if frozen_rule is None:
+        return _resolve_rule_to_date_uncached(year, calendar_type, date_rule)
+    return _resolve_rule_to_date_cached(year, calendar_type, frozen_rule)
+
+
+def _resolve_rule_to_date_uncached(year: int, calendar_type: str, date_rule: Dict[str, Any]) -> date:
     if calendar_type == "solar_fixed":
         return date(year, int(date_rule["month"]), int(date_rule["day"]))
 
@@ -549,6 +593,7 @@ def _resolve_rule_to_date(year: int, calendar_type: str, date_rule: Dict[str, An
     raise ValueError(f"不支持的日期规则类型: {calendar_type}")
 
 
+@lru_cache(maxsize=1024)
 def _solar_from_lunar(year: int, month: int, day: int) -> date:
     solar = Lunar.fromYmd(year, month, day).getSolar()
     return date(solar.getYear(), solar.getMonth(), solar.getDay())
@@ -613,14 +658,17 @@ def ensure_public_holiday_catalog(db: Session, year: int) -> Dict[str, Any]:
         # 已有年度清单时只补齐新增的系统预设，保留管理员对既有节日的启用与特效配置
         items = [item for item in catalog.get("items", []) if isinstance(item, dict)]
         existing_codes = {str(item.get("code") or "") for item in items}
-        defaults = build_public_holiday_catalog(year)
-        missing = [item for item in defaults["items"] if item["code"] not in existing_codes]
-        if missing:
-            items.extend(missing)
-            items.sort(key=lambda item: (item["start_at"], -int(item["priority"]), item["code"]))
-            catalog["items"] = items
-            catalog["preset_count"] = len(items)
-            save_public_holiday_catalog(db, catalog)
+        preset_codes = {str(preset["code"]) for preset in PUBLIC_HOLIDAY_PRESETS}
+        # 预设齐全时不重建默认清单，避免每次请求重复生成整年日历
+        if preset_codes - existing_codes:
+            defaults = build_public_holiday_catalog(year)
+            missing = [item for item in defaults["items"] if item["code"] not in existing_codes]
+            if missing:
+                items.extend(missing)
+                items.sort(key=lambda item: (item["start_at"], -int(item["priority"]), item["code"]))
+                catalog["items"] = items
+                catalog["preset_count"] = len(items)
+                save_public_holiday_catalog(db, catalog)
         return catalog
     catalog = build_public_holiday_catalog(year)
     save_public_holiday_catalog(db, catalog)

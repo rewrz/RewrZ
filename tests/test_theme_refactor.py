@@ -250,3 +250,65 @@ def test_background_effects_saved_and_rendered(test_db, monkeypatch):
         assert 'class="site-bg-fx fx-glow fx-dim"' in home.text
     finally:
         main_module.app.dependency_overrides.clear()
+
+
+def test_solar_term_resolution_does_not_scan_every_day(monkeypatch):
+    effects_engine._solar_term_dates_in_year.cache_clear()
+    effects_engine._resolve_rule_to_date_cached.cache_clear()
+    effects_engine._solar_from_lunar.cache_clear()
+
+    original_from_solar = effects_engine.Lunar.fromSolar
+    from_solar_calls = []
+
+    def counting_from_solar(cls, solar):
+        from_solar_calls.append(solar.toYmd())
+        return original_from_solar(solar)
+
+    monkeypatch.setattr(effects_engine.Lunar, "fromSolar", classmethod(counting_from_solar))
+
+    catalog = effects_engine.build_public_holiday_catalog(2026)
+    items_by_code = {item["code"]: item for item in catalog["items"]}
+    assert items_by_code["qingming_festival"]["start_at"] == "2026-04-05"
+    assert items_by_code["winter_solstice"]["start_at"] == "2026-12-22"
+
+    # 全年节气应一次整表取出，而不是逐日扫描 365 天
+    assert len(from_solar_calls) <= 2
+
+    # 同一进程内再次构建命中缓存，不再触发农历/节气换算
+    from_solar_calls.clear()
+    effects_engine.build_public_holiday_catalog(2026)
+    assert from_solar_calls == []
+
+
+def test_ensure_public_holiday_catalog_skips_rebuild_when_presets_complete(test_db, monkeypatch):
+    effects_engine.ensure_public_holiday_catalog(test_db, 2026)
+
+    build_calls = []
+    original_build = effects_engine.build_public_holiday_catalog
+
+    def counting_build(year):
+        build_calls.append(year)
+        return original_build(year)
+
+    monkeypatch.setattr(effects_engine, "build_public_holiday_catalog", counting_build)
+
+    # 年度清单已存在且预设齐全时不重建默认清单
+    catalog = effects_engine.ensure_public_holiday_catalog(test_db, 2026)
+    assert build_calls == []
+    assert len(catalog["items"]) == len(effects_engine.PUBLIC_HOLIDAY_PRESETS)
+
+    # 删除一个预设并改动已有项后，只补齐缺失预设，保留已有项的管理员配置
+    catalog["items"] = [item for item in catalog["items"] if item["code"] != "winter_solstice"]
+    for item in catalog["items"]:
+        if item["code"] == "christmas_day":
+            item["enabled"] = False
+    effects_engine.save_public_holiday_catalog(test_db, catalog)
+
+    repaired = effects_engine.ensure_public_holiday_catalog(test_db, 2026)
+    assert build_calls == [2026]
+    repaired_by_code = {item["code"]: item for item in repaired["items"]}
+    assert {item["code"] for item in repaired["items"]} == {
+        preset["code"] for preset in effects_engine.PUBLIC_HOLIDAY_PRESETS
+    }
+    assert repaired_by_code["winter_solstice"]["start_at"] == "2026-12-22"
+    assert repaired_by_code["christmas_day"]["enabled"] is False

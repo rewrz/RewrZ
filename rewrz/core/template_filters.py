@@ -940,6 +940,31 @@ def static_asset(request, path: str) -> str:
     return f"{asset_url}{separator}v={version}"
 
 
+def static_asset_versions(*prefixes: str) -> dict[str, int]:
+    """
+    返回指定静态目录下所有文件的版本号映射，供前端动态加载资源时拼接 ?v= 使用。
+
+    键为相对 static 目录的路径（如 js/effects/fireworks.js），值为文件修改时间戳，
+    与 static_asset 的版本号口径一致，避免运行时动态加载的脚本与音频被浏览器/CDN 长期缓存旧版。
+    """
+    versions: dict[str, int] = {}
+    for prefix in prefixes:
+        normalized_prefix = str(prefix or "").strip("/")
+        if not normalized_prefix:
+            continue
+        directory = _STATIC_ROOT / Path(normalized_prefix)
+        if not directory.is_dir():
+            continue
+        for entry in directory.iterdir():
+            if not entry.is_file():
+                continue
+            try:
+                versions[f"{normalized_prefix}/{entry.name}"] = int(entry.stat().st_mtime_ns)
+            except OSError:
+                continue
+    return versions
+
+
 _IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
 _IMG_LOADING_ATTR_RE = re.compile(r"\bloading\s*=", re.IGNORECASE)
 _IMG_DECODING_ATTR_RE = re.compile(r"\bdecoding\s*=", re.IGNORECASE)
@@ -1031,6 +1056,7 @@ def register_template_filters(app):
     templates.env.filters['safe_comment_url'] = safe_comment_url_filter
     templates.env.filters['content_lazy_images'] = content_lazy_images_filter
     templates.env.globals['static_asset'] = static_asset
+    templates.env.globals['static_asset_versions'] = static_asset_versions
     
     return templates
 
@@ -1084,5 +1110,6 @@ def get_templates():
         _templates.env.filters['safe_comment_url'] = safe_comment_url_filter
         _templates.env.filters['content_lazy_images'] = content_lazy_images_filter
         _templates.env.globals['static_asset'] = static_asset
+        _templates.env.globals['static_asset_versions'] = static_asset_versions
 
     return _templates

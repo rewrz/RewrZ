@@ -19,6 +19,12 @@
 window.EffectSound = (() => {
     const STORAGE_KEY = 'rewrz:effect-sound-enabled';
     const SAMPLE_ROOT = '/static/audio/effects/';
+    // 音效文件同样带文件时间戳版本号，避免浏览器或 CDN 继续使用缓存的旧录音
+    const sampleUrl = (file) => {
+        const versions = window.__STATIC_ASSET_VERSIONS__ || {};
+        const version = versions[`audio/effects/${file}`];
+        return version ? `${SAMPLE_ROOT}${file}?v=${encodeURIComponent(version)}` : `${SAMPLE_ROOT}${file}`;
+    };
 
     // 同名音效最小触发间隔（毫秒），避免高频事件叠加成噪音
     const MIN_GAP = {
@@ -118,7 +124,7 @@ window.EffectSound = (() => {
         preloadStarted = true;
         Object.values(SAMPLE_CONFIG).forEach((config) => {
             config.files.forEach((file) => {
-                fetchSample(SAMPLE_ROOT + file);
+                fetchSample(sampleUrl(file));
             });
         });
     };
@@ -130,7 +136,7 @@ window.EffectSound = (() => {
             const list = [];
             decodedSamples.set(name, list);
             config.files.forEach((file) => {
-                fetchSample(SAMPLE_ROOT + file).then((data) => {
+                fetchSample(sampleUrl(file)).then((data) => {
                     if (!data || !audioCtx) return null;
                     return audioCtx.decodeAudioData(data.slice(0)).then((buffer) => {
                         list.push(buffer);
