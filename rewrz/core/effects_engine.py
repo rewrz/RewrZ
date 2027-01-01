@@ -133,6 +133,15 @@ PUBLIC_HOLIDAY_PRESETS: List[Dict[str, Any]] = [
         "priority": 610,
     },
     {
+        "code": "new_years_eve",
+        "name": "跨年夜",
+        "calendar_type": "solar_fixed",
+        "date_rule": {"month": 12, "day": 31},
+        "effect_scene": "new_year",
+        "effects": ["countdown_banner", "fireworks", "golden_dust", "stars"],
+        "priority": 605,
+    },
+    {
         "code": "valentines_day",
         "name": "情人节",
         "calendar_type": "solar_fixed",
@@ -601,6 +610,17 @@ def rebuild_public_holiday_catalog(db: Session, year: int) -> Dict[str, Any]:
 def ensure_public_holiday_catalog(db: Session, year: int) -> Dict[str, Any]:
     catalog = load_public_holiday_catalog(db)
     if int(catalog.get("year") or 0) == year and isinstance(catalog.get("items"), list):
+        # 已有年度清单时只补齐新增的系统预设，保留管理员对既有节日的启用与特效配置
+        items = [item for item in catalog.get("items", []) if isinstance(item, dict)]
+        existing_codes = {str(item.get("code") or "") for item in items}
+        defaults = build_public_holiday_catalog(year)
+        missing = [item for item in defaults["items"] if item["code"] not in existing_codes]
+        if missing:
+            items.extend(missing)
+            items.sort(key=lambda item: (item["start_at"], -int(item["priority"]), item["code"]))
+            catalog["items"] = items
+            catalog["preset_count"] = len(items)
+            save_public_holiday_catalog(db, catalog)
         return catalog
     catalog = build_public_holiday_catalog(year)
     save_public_holiday_catalog(db, catalog)

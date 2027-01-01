@@ -278,6 +278,26 @@ class EffectManager {
             'tree_lights': 'tree-lights.js',
         };
         this.loadedScripts = new Set();
+        // 带有同步音效的特效集合：存在这些特效时才展示音效开关
+        this.soundEffectNames = new Set([
+            'fireworks',
+            'firecrackers',
+            'countdown_banner',
+            'tree_lights',
+            'dragon_boats',
+            'lanterns',
+            'thunder',
+            'rain',
+        ]);
+    }
+
+    syncSoundToggle() {
+        if (!window.EffectSound || typeof window.EffectSound.setVisible !== 'function') {
+            return;
+        }
+        const hasSoundEffect = Array.from(this.activeEffects.keys())
+            .some((name) => this.soundEffectNames.has(name));
+        window.EffectSound.setVisible(hasSoundEffect);
     }
 
     async loadEffect(effectName) {
@@ -366,6 +386,7 @@ class EffectManager {
             // 保存到活动特效列表
             this.activeEffects.set(effectName, effectInstance);
             this.syncResizeListener();
+            this.syncSoundToggle();
 
             return true;
         } catch (error) {
@@ -416,6 +437,7 @@ class EffectManager {
                 effect.stop();
                 this.activeEffects.delete(effectName);
                 this.syncResizeListener();
+                this.syncSoundToggle();
                 return true;
             } catch (error) {
                 return false;
@@ -431,6 +453,7 @@ class EffectManager {
         // 停止所有其他特效
         const effectNames = Array.from(this.activeEffects.keys());
         effectNames.forEach(name => this.stopEffect(name));
+        this.syncSoundToggle();
     }
 
     isActive(effectName) {

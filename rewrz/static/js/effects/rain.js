@@ -21,10 +21,17 @@ class RainEffect {
             this.render(dt);
         });
         this.runner.start();
+        // 与雨丝同步的循环雨声环境音
+        if (window.EffectSound) {
+            window.EffectSound.setAmbient('rain', true);
+        }
     }
 
     stop() {
         if (this.runner) this.runner.stop();
+        if (window.EffectSound) {
+            window.EffectSound.setAmbient('rain', false);
+        }
         if (this.canvas) this.canvas.remove();
         this.canvas = null;
         this.raindrops = [];

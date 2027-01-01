@@ -19,7 +19,7 @@ class HeartsEffect {
         this.sprites = this.colors.map((hex) => this.buildSprite(hex));
         this.generateHearts();
         this.handleWindowResize = () => this.resizeCanvas();
-        this.runner = window.EffectTheme.createRunner(30, (dt) => this.render(dt));
+        this.runner = window.EffectTheme.createRunner(30, (dt, elapsed) => this.render(dt, elapsed));
         this.runner.start();
     }
 
@@ -33,20 +33,39 @@ class HeartsEffect {
     }
 
     buildSprite(hex) {
-        const size = 64;
+        const size = 72;
         const sprite = document.createElement('canvas');
         sprite.width = size;
         sprite.height = size;
         const ctx = sprite.getContext('2d');
-        ctx.translate(32, 34);
-        ctx.fillStyle = hex;
+        const color = window.EffectTheme.parse(hex);
+        const light = window.EffectTheme.mix(color, { r: 255, g: 255, b: 255 }, 0.55);
+        const dark = window.EffectTheme.mix(color, { r: 120, g: 20, b: 60 }, 0.35);
+        ctx.translate(36, 38);
+        // 柔和光晕
+        const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
+        glow.addColorStop(0, window.EffectTheme.rgba(color, 0.28));
+        glow.addColorStop(1, window.EffectTheme.rgba(color, 0));
+        ctx.fillStyle = glow;
+        ctx.fillRect(-36, -38, 72, 72);
+        // 饱满心形与渐变高光
         ctx.beginPath();
-        ctx.moveTo(0, 6);
-        ctx.bezierCurveTo(0, 1, -8, -4, -8, -10);
-        ctx.bezierCurveTo(-8, -16, -1, -18, 0, -12);
-        ctx.bezierCurveTo(1, -18, 8, -16, 8, -10);
-        ctx.bezierCurveTo(8, -4, 0, 1, 0, 6);
+        ctx.moveTo(0, 12);
+        ctx.bezierCurveTo(0, 4, -16, -4, -16, -16);
+        ctx.bezierCurveTo(-16, -29, -2, -32, 0, -21);
+        ctx.bezierCurveTo(2, -32, 16, -29, 16, -16);
+        ctx.bezierCurveTo(16, -4, 0, 4, 0, 12);
         ctx.closePath();
+        const fill = ctx.createLinearGradient(-14, -26, 12, 12);
+        fill.addColorStop(0, window.EffectTheme.rgba(light, 1));
+        fill.addColorStop(0.45, window.EffectTheme.rgba(color, 1));
+        fill.addColorStop(1, window.EffectTheme.rgba(dark, 0.96));
+        ctx.fillStyle = fill;
+        ctx.fill();
+        // 左上高光
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-7, -17, 4, 5.5, -0.5, 0, Math.PI * 2);
         ctx.fill();
         return sprite;
     }

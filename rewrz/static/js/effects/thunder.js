@@ -94,6 +94,11 @@ class ThunderEffect {
         }
         this.lightnings.push(lightning);
         this.flash();
+        // 闪电后紧接雷声，按闪电位置区分左右并与闪光稍有延迟差
+        if (window.EffectSound) {
+            const pan = Math.max(-0.7, Math.min(0.7, ((startX / this.canvas.width) * 2 - 1) * 0.8));
+            window.EffectSound.play('thunder', { pan, delay: 0.12 + Math.random() * 0.35 });
+        }
     }
 
     generateLightningPath(startX, startY, endX, endY) {

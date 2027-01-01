@@ -133,10 +133,12 @@ def test_public_holiday_catalog_stays_within_target_solar_year():
     catalog = effects_engine.build_public_holiday_catalog(2026)
 
     assert catalog["year"] == 2026
-    assert len(catalog["items"]) == 27
+    assert len(catalog["items"]) == 28
     assert all(str(item["start_at"]).startswith("2026-") for item in catalog["items"])
 
     items_by_code = {item["code"]: item for item in catalog["items"]}
+    assert items_by_code["new_years_eve"]["start_at"] == "2026-12-31"
+    assert "countdown_banner" in items_by_code["new_years_eve"]["effects"]
     assert items_by_code["winter_solstice"]["start_at"] == "2026-12-22"
     assert items_by_code["laba_festival"]["start_at"] == "2026-01-26"
     assert items_by_code["little_new_year"]["start_at"] == "2026-02-10"

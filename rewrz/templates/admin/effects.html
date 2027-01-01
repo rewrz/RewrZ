@@ -405,6 +405,7 @@
     window.__EFFECT_OPTIONS__ = {{ effect_options | tojson }};
     window.__PUBLIC_HOLIDAY_CATALOG_YEAR__ = {{ public_holiday_catalog_year | tojson }};
 </script>
+<script src="{{ static_asset(request, 'js/effects/effect-sound.js') }}" defer></script>
 <script src="{{ static_asset(request, 'js/effects/effect-manager.js') }}" defer></script>
 <script src="{{ static_asset(request, 'js/admin/effects-engine-page.js') }}" defer></script>
 {% endblock %}

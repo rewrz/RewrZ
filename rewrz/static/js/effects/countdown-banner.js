@@ -6,6 +6,15 @@ class CountdownBannerEffect {
     constructor() {
         this.container = null;
         this.intervalId = null;
+        this.lunarFormatter = null;
+        this.lastTickSecond = null;
+        this.celebrated = false;
+    }
+
+    playSound(name, options = {}) {
+        if (window.EffectSound) {
+            window.EffectSound.play(name, options);
+        }
     }
 
     init() {
@@ -32,20 +41,114 @@ class CountdownBannerEffect {
             letter-spacing: 0.08em;
             backdrop-filter: blur(10px);
         `;
+        try {
+            this.lunarFormatter = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
+                month: 'numeric',
+                day: 'numeric',
+            });
+        } catch (_) {
+            this.lunarFormatter = null;
+        }
         document.body.appendChild(this.container);
         this.render();
         this.intervalId = window.setInterval(() => this.render(), 1000);
     }
 
-    render() {
-        if (!this.container) return;
-        const now = new Date();
-        const nextYear = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0);
-        const diff = Math.max(0, nextYear.getTime() - now.getTime());
+    getLunarDate(date) {
+        if (!this.lunarFormatter) return null;
+        try {
+            const parts = this.lunarFormatter.formatToParts(date);
+            let month = null;
+            let day = null;
+            parts.forEach((part) => {
+                if (part.type !== 'month' && part.type !== 'day') return;
+                const matched = String(part.value).match(/\d+/);
+                if (!matched) return;
+                if (part.type === 'month') month = Number(matched[0]);
+                if (part.type === 'day') day = Number(matched[0]);
+            });
+            return month !== null && day !== null ? { month, day } : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    isLunarNewYearsEve(now) {
+        // 明天是农历正月初一，则今天为除夕
+        const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
+        const lunar = this.getLunarDate(tomorrow);
+        return Boolean(lunar && lunar.month === 1 && lunar.day === 1);
+    }
+
+    formatRemaining(target, now) {
+        const diff = Math.max(0, target.getTime() - now.getTime());
         const hours = String(Math.floor(diff / 3600000)).padStart(2, '0');
         const minutes = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
         const seconds = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
-        this.container.textContent = `跨年倒计时 ${hours}:${minutes}:${seconds}`;
+        return `${hours}:${minutes}:${seconds}`;
+    }
+
+    showMessage(message) {
+        if (!this.container) return;
+        this.container.hidden = false;
+        if (this.container.textContent !== message) {
+            this.container.textContent = message;
+        }
+    }
+
+    hide() {
+        if (!this.container) return;
+        this.container.hidden = true;
+        this.container.textContent = '';
+    }
+
+    render() {
+        if (!this.container) return;
+        const now = new Date();
+        const month = now.getMonth();
+        const day = now.getDate();
+
+        const showCountdown = (label, target) => {
+            this.showMessage(`${label} ${this.formatRemaining(target, now)}`);
+            // 最后 10 秒逐秒滴答提示，跨年瞬间更有仪式感
+            const totalSeconds = Math.ceil(Math.max(0, target.getTime() - now.getTime()) / 1000);
+            if (totalSeconds > 0 && totalSeconds <= 10 && this.lastTickSecond !== totalSeconds) {
+                this.lastTickSecond = totalSeconds;
+                this.playSound('tick', { freq: 900 + (10 - totalSeconds) * 55 });
+            }
+            if (totalSeconds > 10) {
+                this.lastTickSecond = null;
+            }
+        };
+
+        // 元旦当天只显示新年祝福，不再显示通往下一年的长倒计时
+        if (month === 0 && day === 1) {
+            this.showMessage('Happy New Year');
+            if (!this.celebrated) {
+                this.celebrated = true;
+                this.playSound('celebrate');
+            }
+            return;
+        }
+        this.celebrated = false;
+
+        // 12 月 31 日跨年夜：倒计时到次年 1 月 1 日 00:00
+        if (month === 11 && day === 31) {
+            const target = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0, 0);
+            showCountdown('跨年倒计时', target);
+            return;
+        }
+
+        // 农历除夕：倒计时到次日春节 00:00
+        if (this.isLunarNewYearsEve(now)) {
+            const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+            showCountdown('新春倒计时', target);
+            return;
+        }
+
+        // 其他日期不显示误导性的长倒计时
+        this.lastTickSecond = null;
+        this.hide();
     }
 
     stop() {

@@ -9,6 +9,7 @@ class ConfettiEffect {
         this.confetti = [];
         this.sprites = new Map();
         this.runner = null;
+        this.pieceCount = 56;
         // 节日彩纸的喜庆多色属于固定语义色，不随主题变化
         this.colors = [
             '#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4',
@@ -56,25 +57,28 @@ class ConfettiEffect {
         });
     }
 
-    createPiece(fromTop = true) {
+    createPiece(spreadAbove = false) {
         const color = this.colors[Math.floor(Math.random() * this.colors.length)];
         const shape = Math.random() > 0.5 ? 'rect' : 'circle';
         return {
             x: Math.random() * this.canvas.width,
-            y: fromTop ? -40 - Math.random() * this.canvas.height : Math.random() * this.canvas.height,
-            vx: (Math.random() - 0.5) * 120,
-            vy: Math.random() * 140 + 100,
+            // 初始时分散在屏幕上方，之后只从顶部小范围补充，避免整屏同时飘落显得过密
+            y: spreadAbove
+                ? -30 - Math.random() * this.canvas.height
+                : -20 - Math.random() * 70,
+            vx: (Math.random() - 0.5) * 46,
+            vy: Math.random() * 50 + 65,
             rotation: Math.random() * 360,
-            rotationSpeed: (Math.random() - 0.5) * 360,
+            rotationSpeed: (Math.random() - 0.5) * 90,
             sprite: this.sprites.get(`${color}|${shape}`),
-            size: Math.random() * 8 + 5,
+            size: Math.random() * 7 + 5,
             phase: Math.random() * Math.PI * 2,
         };
     }
 
     generateConfetti() {
         this.confetti = [];
-        for (let index = 0; index < 140; index += 1) {
+        for (let index = 0; index < this.pieceCount; index += 1) {
             this.confetti.push(this.createPiece(true));
         }
     }
@@ -91,15 +95,16 @@ class ConfettiEffect {
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         for (let index = 0; index < this.confetti.length; index += 1) {
             const piece = this.confetti[index];
-            piece.vy += 260 * dt;
-            piece.x += (piece.vx + Math.sin(piece.phase + piece.y * 0.01) * 26) * dt;
+            // 轻缓下坠并限制最大速度，避免长时间后越落越快显得杂乱
+            piece.vy = Math.min(piece.vy + 60 * dt, 190);
+            piece.x += (piece.vx + Math.sin(piece.phase + piece.y * 0.012) * 16) * dt;
             piece.y += piece.vy * dt;
             piece.rotation += piece.rotationSpeed * dt;
-            if (piece.y > this.canvas.height + 50) {
-                Object.assign(piece, this.createPiece(true));
+            if (piece.y > this.canvas.height + 40) {
+                Object.assign(piece, this.createPiece(false));
             }
             ctx.save();
-            const drawSize = piece.size * 2.4;
+            const drawSize = piece.size * 2.2;
             ctx.translate(piece.x, piece.y);
             ctx.rotate(piece.rotation * Math.PI / 180);
             ctx.drawImage(piece.sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
