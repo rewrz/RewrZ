@@ -7824,3 +7824,1251 @@ body.site-shell .post-tag-pill.bg-purple-100 {
     border-color: color-mix(in srgb, var(--color-primary) 22%, var(--color-border)) !important;
     color: var(--color-primary-ink) !important;
 }
+
+/* =====================================================================
+ * 前后台布局层级、间距节奏与设置项易用性收口（萌系清爽工作台 / 移动优先）
+ * ===================================================================== */
+
+/* 1. 后台工作台外壳：干净主题底色，避免花哨壁纸透出干扰表格与表单 */
+body.admin-app .admin-main-shell {
+    background: linear-gradient(180deg, var(--color-background) 0%, var(--color-background-alt) 100%) !important;
+}
+body.admin-app .admin-sidebar-shell {
+    background: var(--color-card-bg) !important;
+    border-right-color: color-mix(in srgb, var(--color-primary) 14%, var(--color-border)) !important;
+}
+body.admin-app .admin-page-content {
+    gap: 1.15rem;
+    margin-top: 1.1rem;
+}
+body.admin-app .admin-page-shell {
+    padding-inline: 1rem;
+}
+
+/* 2. 紧凑顶栏：左侧“折叠按钮 + 页面标题”，右侧用户/前台/退出胶囊 */
+body.admin-app .admin-topbar {
+    position: sticky !important;
+    top: 0.75rem;
+    z-index: 40;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.6rem 0.9rem;
+    padding: 0.6rem 0.95rem !important;
+    border-radius: 1rem !important;
+    background: var(--color-card-bg) !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 14%, var(--color-border)) !important;
+    box-shadow: 0 10px 26px -22px color-mix(in srgb, var(--color-primary) 45%, rgba(15, 23, 42, 0.35)) !important;
+}
+body.admin-app .admin-topbar::before {
+    display: none !important;
+}
+body.admin-app .admin-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+}
+body.admin-app .admin-page-title {
+    font-size: 1.2rem !important;
+    line-height: 1.35 !important;
+    font-weight: 700 !important;
+    margin: 0 !important;
+    min-width: 0;
+}
+body.admin-app .admin-page-title i {
+    margin-right: 0.5rem !important;
+}
+body.admin-app .admin-topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+body.admin-app .admin-topbar .admin-chip {
+    min-height: 2rem;
+    padding: 0.25rem 0.65rem !important;
+    font-size: 0.78rem;
+    border-radius: 999px !important;
+}
+body.admin-app #admin-sidebar-toggle {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 0.38rem 0.6rem !important;
+    font-size: 0.78rem !important;
+}
+
+/* 3. 面板与控件圆角/高度节奏统一（外卡 18px、内卡 14px、控件约 10px） */
+body.admin-app .admin-panel,
+body.admin-app .theme-admin-panel {
+    border-radius: 1.125rem !important;
+    border-color: color-mix(in srgb, var(--color-primary) 13%, var(--color-border)) !important;
+}
+body.admin-app .admin-form-field,
+body.admin-app .admin-filter-panel select,
+body.admin-app .admin-filter-panel input[type="text"] {
+    border-radius: 0.625rem !important;
+    min-height: 2.375rem;
+    border-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-border)) !important;
+}
+body.admin-app .admin-primary-btn,
+body.admin-app .admin-secondary-btn,
+body.admin-app .admin-soft-btn,
+body.admin-app .admin-btn-primary,
+body.admin-app .admin-btn-soft,
+body.admin-app .admin-btn-danger {
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 2.375rem;
+    border-radius: 0.7rem !important;
+}
+body.admin-app .admin-secondary-btn:hover,
+body.admin-app .admin-soft-btn:hover {
+    color: var(--color-primary-ink) !important;
+}
+body.admin-app .admin-soft-btn {
+    color: var(--color-primary-ink) !important;
+}
+body.admin-app .admin-secondary-btn:disabled,
+body.admin-app .admin-primary-btn:disabled,
+body.admin-app button:disabled.admin-primary-btn,
+body.admin-app button:disabled.admin-secondary-btn {
+    opacity: 0.5;
+}
+
+/* 4. 列表工具栏与筛选面板：去掉面板内再套重框，移动端两列整齐排布 */
+body.admin-app .admin-toolbar-shell {
+    background: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0.15rem 0.1rem 0.8rem !important;
+    align-items: center !important;
+}
+body.admin-app .admin-table-summary {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    padding: 0.35rem 0.75rem !important;
+    border-radius: 999px !important;
+    font-size: 0.78rem !important;
+    background: var(--ui-info-bg) !important;
+    background-image: none !important;
+    border-color: var(--ui-info-border) !important;
+    color: var(--color-primary-ink) !important;
+    box-shadow: none !important;
+}
+body.admin-app span.h-6.w-px {
+    background-color: color-mix(in srgb, var(--color-border) 90%, transparent) !important;
+}
+body.admin-app .admin-filter-panel {
+    border-radius: 0.9rem !important;
+    background: color-mix(in srgb, var(--color-background-alt) 55%, var(--color-card-bg) 45%) !important;
+    background-image: none !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 13%, var(--color-border)) !important;
+    box-shadow: none !important;
+    padding: 0.85rem 1rem !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: flex-end !important;
+    gap: 0.7rem 0.75rem !important;
+}
+body.admin-app .admin-filter-panel > div:not(.flex) {
+    min-width: 0 !important;
+    flex: 1 1 112px !important;
+    max-width: 170px;
+}
+body.admin-app .admin-filter-panel > div:has(input[type="text"]) {
+    flex: 1 1 210px !important;
+    min-width: 0 !important;
+    max-width: 320px !important;
+}
+body.admin-app .admin-filter-panel > div:has(input[type="text"]) input {
+    width: 100%;
+}
+body.admin-app .admin-filter-panel > div:not(:has(input[type="text"])) select {
+    width: 100%;
+}
+body.admin-app .admin-filter-panel > div.flex {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    margin-left: auto;
+}
+body.admin-app .admin-filter-panel label {
+    color: var(--color-text-light) !important;
+    margin-bottom: 0.3rem !important;
+    font-size: 0.75rem !important;
+}
+body.admin-app .admin-filter-panel button,
+body.admin-app .admin-filter-panel a.admin-secondary-btn {
+    white-space: nowrap;
+}
+@media (max-width: 767px) {
+    body.admin-app .admin-page-shell {
+        padding-inline: 0.75rem;
+    }
+    body.admin-app span.h-6.w-px {
+        display: none !important;
+    }
+    body.admin-app .admin-topbar {
+        top: 0.4rem;
+        padding: 0.5rem 0.7rem !important;
+        gap: 0.45rem 0.5rem;
+    }
+    body.admin-app .admin-topbar-left {
+        gap: 0.5rem;
+    }
+    body.admin-app .admin-topbar .admin-page-title {
+        font-size: 1.06rem !important;
+    }
+    body.admin-app .admin-topbar .admin-chip {
+        font-size: 0.74rem !important;
+        min-height: 1.85rem;
+        padding: 0.2rem 0.5rem !important;
+    }
+    body.admin-app .admin-filter-panel {
+        padding: 0.8rem 0.8rem !important;
+        gap: 0.6rem !important;
+    }
+    body.admin-app .admin-filter-panel > div:not(.flex):not(:has(input[type="text"])) {
+        flex: 1 1 calc(50% - 0.3rem) !important;
+        max-width: none !important;
+    }
+    body.admin-app .admin-filter-panel > div:has(input[type="text"]) {
+        flex: 1 1 100% !important;
+        max-width: none !important;
+    }
+    body.admin-app .admin-filter-panel > div.flex {
+        flex: 1 1 100% !important;
+        display: grid !important;
+        grid-template-columns: 1fr 1fr;
+        margin-left: 0 !important;
+    }
+}
+
+/* 5. 文章列表：桌面紧凑表格不折行，窄屏自动转为可读卡片流 */
+body.admin-app .admin-posts-shell {
+    border-radius: 1.125rem !important;
+}
+body.admin-app .admin-posts-shell table.admin-list-table {
+    width: 100% !important;
+    min-width: 1040px !important;
+    table-layout: fixed;
+}
+body.admin-app .admin-posts-shell .admin-post-main {
+    align-items: center !important;
+    gap: 0.7rem !important;
+}
+body.admin-app .admin-posts-shell .admin-post-title-row {
+    line-height: 1.4 !important;
+}
+body.admin-app .admin-posts-shell .admin-inline-cell {
+    align-items: center !important;
+    gap: 0.25rem !important;
+}
+body.admin-app .admin-posts-shell .admin-badge {
+    white-space: nowrap !important;
+}
+body.admin-app .admin-posts-shell [data-inline-field="excerpt"] .admin-list-meta-card {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+}
+body.admin-app .admin-posts-shell [data-inline-field="excerpt"] .admin-list-meta-card > div:first-child {
+    min-height: 0 !important;
+    height: 0.85rem !important;
+}
+body.admin-app .admin-posts-shell [data-inline-field="excerpt"] .admin-list-meta-card > div:first-child > span {
+    font-size: 0.62rem !important;
+    line-height: 0.85rem !important;
+    text-transform: none !important;
+    letter-spacing: 0;
+}
+body.admin-app .admin-posts-shell [data-inline-field="excerpt"] p[data-inline-summary] {
+    margin-top: 0.12rem !important;
+    -webkit-line-clamp: 1 !important;
+    font-style: normal !important;
+    line-height: 1.35 !important;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+    body.admin-app .admin-posts-shell .admin-inline-trigger {
+        position: absolute !important;
+        top: 0.05rem !important;
+        right: 0 !important;
+        margin-top: 0 !important;
+        width: 1.25rem !important;
+        height: 1.25rem !important;
+        background: var(--color-card-bg) !important;
+        border-color: var(--color-border) !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+        z-index: 2;
+    }
+}
+body.admin-app .admin-posts-shell .admin-list-table tbody td {
+    vertical-align: middle !important;
+    padding-top: 0.65rem !important;
+    padding-bottom: 0.65rem !important;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+}
+body.admin-app .admin-posts-shell .admin-list-table tbody td:nth-child(2) {
+    padding-left: 0.65rem !important;
+    padding-right: 0.75rem !important;
+}
+body.admin-app .admin-posts-shell .admin-list-table tbody td:nth-child(8) {
+    white-space: nowrap;
+    font-size: 0.8rem;
+}
+
+@media (max-width: 1023px) {
+    body.admin-app .admin-posts-shell .admin-table-shell {
+        overflow-x: visible !important;
+        border: 0 !important;
+        background: transparent !important;
+        background-image: none !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        background: transparent !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table colgroup,
+    body.admin-app .admin-posts-shell table.admin-list-table thead {
+        display: none !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.75rem !important;
+        background: transparent !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody tr {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 0.55rem 0.65rem !important;
+        padding: 0.85rem 0.9rem !important;
+        border-radius: 0.95rem !important;
+        border: 1px solid color-mix(in srgb, var(--color-primary) 14%, var(--color-border)) !important;
+        background: var(--color-card-bg) !important;
+        box-shadow: 0 6px 18px -16px rgba(15, 23, 42, 0.3) !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody tr:not([data-post-row]) {
+        display: block !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td {
+        padding: 0 !important;
+        margin: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        width: auto !important;
+        display: block;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(2) {
+        order: 1;
+        flex: 1 1 100% !important;
+        padding-bottom: 0.35rem !important;
+        border-bottom: 1px dashed color-mix(in srgb, var(--color-border) 80%, transparent) !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(3) { order: 2; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(5) {
+        order: 3;
+        max-width: 32%;
+        overflow: hidden;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(6) {
+        order: 4;
+        max-width: 30%;
+        overflow: hidden;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(8) {
+        order: 5;
+        margin-left: auto !important;
+        font-size: 0.72rem !important;
+        color: var(--color-text-light) !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(1) { order: 6; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(7) {
+        order: 7;
+        font-size: 0.74rem !important;
+        color: var(--color-text-light) !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(7)::before {
+        content: "评论 ";
+        color: var(--color-text-light);
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(9) {
+        order: 8;
+        font-size: 0.74rem !important;
+        color: var(--color-text-light) !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(9)::before {
+        content: "阅读 ";
+        color: var(--color-text-light);
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(4) {
+        order: 9;
+        margin-left: auto !important;
+    }
+    body.admin-app .admin-posts-shell td .admin-action-links {
+        flex-wrap: nowrap !important;
+        gap: 0.45rem !important;
+    }
+    body.admin-app .admin-posts-shell td .admin-action-link {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        min-width: 2rem;
+        min-height: 2rem;
+        border-radius: 0.55rem;
+        background: var(--ui-info-bg);
+        color: var(--color-primary-ink) !important;
+    }
+    body.admin-app .admin-posts-shell td .admin-action-link i {
+        font-size: 0.85rem;
+    }
+    body.admin-app .admin-posts-shell [data-inline-field="excerpt"] .admin-list-meta-card > div:first-child {
+        display: none !important;
+    }
+}
+
+/* 6. 评论管理：统计小卡横排紧凑，表格列宽稳定不逐字断行 */
+body.admin-app .comments-admin-page .admin-status-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.7rem 1rem !important;
+    border-radius: 0.85rem !important;
+}
+body.admin-app .comments-admin-page .admin-status-card .mt-1 {
+    margin-top: 0 !important;
+    font-size: 1.3rem !important;
+    line-height: 1.2 !important;
+}
+body.admin-app .comments-admin-page .admin-list-table {
+    table-layout: fixed;
+    width: 100% !important;
+    min-width: 1160px !important;
+}
+body.admin-app .comments-admin-page .admin-list-table th {
+    padding: 0.65rem 0.65rem !important;
+    font-size: 0.72rem !important;
+    color: var(--color-text-light) !important;
+}
+body.admin-app .comments-admin-page .admin-list-table tbody td {
+    padding: 0.7rem 0.65rem !important;
+}
+body.admin-app .comments-admin-page .admin-status-badge {
+    white-space: nowrap !important;
+    padding: 0.15rem 0.55rem !important;
+    line-height: 1.35 !important;
+}
+body.admin-app .comments-admin-page .admin-list-table td:nth-child(8) {
+    white-space: nowrap;
+    font-size: 0.8rem !important;
+}
+body.admin-app .comments-admin-page .admin-list-table td:nth-child(6) > div:first-child {
+    white-space: nowrap;
+}
+body.admin-app .comments-admin-page .admin-action-links {
+    gap: 0.4rem !important;
+    flex-wrap: wrap !important;
+}
+
+/* 7. 常规设置：平级卡片 + 桌面双栏粘性目录 + 底部吸附保存栏 + 上传控件横排不折字 */
+body.admin-app .settings-intro-card {
+    background: var(--color-card-bg) !important;
+    background-image: none !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 14%, var(--color-border)) !important;
+    border-radius: 1.125rem !important;
+    box-shadow: none !important;
+}
+body.admin-app .settings-intro-card h2 {
+    color: var(--color-text) !important;
+    font-size: 1.05rem !important;
+}
+body.admin-app .settings-intro-card p {
+    color: var(--color-text-light) !important;
+}
+body.admin-app .admin-settings-shell .settings-section-card {
+    background: var(--color-card-bg) !important;
+    background-image: none !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 14%, var(--color-border)) !important;
+    border-radius: 1.125rem !important;
+    box-shadow: 0 12px 28px -26px color-mix(in srgb, var(--color-primary) 40%, rgba(15, 23, 42, 0.35)) !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding: 1.35rem 1.5rem !important;
+}
+body.admin-app .admin-settings-shell > div.space-y-8 {
+    width: 100% !important;
+    max-width: none !important;
+    padding-right: 0 !important;
+}
+body.admin-app .admin-settings-shell > div.space-y-8 > * + * {
+    margin-top: 1.15rem !important;
+}
+body.admin-app .admin-settings-shell .settings-section-card h2 {
+    font-size: 1.15rem !important;
+    color: var(--color-text) !important;
+}
+body.admin-app .admin-settings-shell .settings-section-card label.block {
+    color: var(--color-text) !important;
+    font-weight: 600 !important;
+    margin-bottom: 0.35rem;
+}
+body.admin-app .admin-settings-shell .settings-section-card p.text-sm.text-gray-500,
+body.admin-app .admin-settings-shell .settings-section-card p.text-xs {
+    color: var(--color-text-light) !important;
+}
+body.admin-app .admin-settings-shell .settings-section-card input[type="text"],
+body.admin-app .admin-settings-shell .settings-section-card input[type="number"],
+body.admin-app .admin-settings-shell .settings-section-card input[type="url"],
+body.admin-app .admin-settings-shell .settings-section-card input[type="password"],
+body.admin-app .admin-settings-shell .settings-section-card input[type="email"],
+body.admin-app .admin-settings-shell .settings-section-card select,
+body.admin-app .admin-settings-shell .settings-section-card textarea {
+    border-radius: 0.625rem !important;
+    border-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-border)) !important;
+}
+body.admin-app .admin-settings-shell .settings-section-card input[type="text"],
+body.admin-app .admin-settings-shell .settings-section-card input[type="number"],
+body.admin-app .admin-settings-shell .settings-section-card input[type="url"],
+body.admin-app .admin-settings-shell .settings-section-card input[type="password"],
+body.admin-app .admin-settings-shell .settings-section-card input[type="email"],
+body.admin-app .admin-settings-shell .settings-section-card select {
+    min-height: 2.5rem;
+}
+body.admin-app .admin-settings-shell input[type="checkbox"].form-checkbox,
+body.admin-app .admin-settings-shell input[type="checkbox"].admin-form-check {
+    min-height: 0 !important;
+    height: 1.05rem !important;
+    width: 1.05rem !important;
+    accent-color: var(--color-primary-solid);
+}
+
+/* 上传行：原生文件框与按钮同一行整齐排布，按钮绝不竖排折字 */
+body.admin-app .admin-settings-shell div:has(> input[type="file"]) {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+}
+body.admin-app .admin-settings-shell input[type="file"] {
+    flex: 1 1 140px !important;
+    min-width: 0 !important;
+    width: auto !important;
+    height: 2.5rem !important;
+    padding: 0.32rem 0.5rem !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 18%, var(--color-border)) !important;
+    border-radius: 0.625rem !important;
+    background: color-mix(in srgb, var(--color-background-alt) 65%, var(--color-card-bg)) !important;
+    color: var(--color-text-light) !important;
+    font-size: 0.75rem !important;
+}
+body.admin-app .admin-settings-shell input[type="file"]::file-selector-button {
+    border: 0 !important;
+    border-radius: 0.45rem !important;
+    background: var(--ui-info-bg) !important;
+    color: var(--color-primary-ink) !important;
+    padding: 0.32rem 0.6rem !important;
+    margin-right: 0.5rem !important;
+    font-size: 0.72rem !important;
+    font-weight: 600 !important;
+    height: 1.8rem;
+    cursor: pointer;
+}
+body.admin-app .admin-settings-shell .settings-upload-btn,
+body.admin-app .admin-settings-shell div:has(> input[type="file"]) .select-from-media-btn {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    min-height: 2.5rem !important;
+    height: 2.5rem !important;
+    padding: 0 0.8rem !important;
+    border-radius: 0.625rem !important;
+    font-size: 0.78rem !important;
+    line-height: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+body.admin-app .admin-settings-shell .select-from-media-btn {
+    background: var(--ui-info-bg) !important;
+    background-image: none !important;
+    border: 1px solid var(--ui-info-border) !important;
+    color: var(--color-primary-ink) !important;
+}
+
+/* 保存条：直接挂在表单下，sticky 吸附在设置列底部，绝不压侧栏 */
+body.admin-app #settings-save-dock {
+    position: sticky !important;
+    bottom: 0.85rem !important;
+    left: auto !important;
+    right: auto !important;
+    width: 100% !important;
+    margin-top: 1.25rem !important;
+    z-index: 30 !important;
+    padding: 0.75rem 1.15rem !important;
+    border-radius: 1rem !important;
+    background: var(--color-card-bg) !important;
+    background-image: none !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 26%, var(--color-border)) !important;
+    box-shadow: 0 10px 30px -18px color-mix(in srgb, var(--color-primary) 38%, rgba(15, 23, 42, 0.4)) !important;
+    backdrop-filter: none !important;
+}
+body.admin-app #settings-save-dock > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem 1rem !important;
+}
+body.admin-app #settings-save-dock p {
+    color: var(--color-text) !important;
+}
+body.admin-app #settings-save-dock p.text-xs {
+    color: var(--color-text-light) !important;
+}
+body.admin-app #settings-save-button {
+    min-height: 2.5rem !important;
+    border-radius: 0.7rem !important;
+    padding: 0.5rem 1.25rem !important;
+    white-space: nowrap !important;
+}
+
+/* 快速导航：低于 xl 为抽屉（保持 fixed 与 hidden 开关），抽屉底色不透壁纸 */
+body.admin-app #settings-quick-nav {
+    background: var(--color-card-bg) !important;
+    background-image: none !important;
+    border-color: color-mix(in srgb, var(--color-primary) 15%, var(--color-border)) !important;
+}
+body.admin-app .admin-settings-shell .settings-nav-link {
+    border: 0 !important;
+    border-radius: 0.6rem !important;
+    padding: 0.4rem 0.68rem !important;
+    font-size: 0.83rem !important;
+    line-height: 1.35 !important;
+    color: var(--color-text) !important;
+    background: transparent !important;
+    transition: background-color 0.15s ease, color 0.15s ease !important;
+}
+body.admin-app .admin-settings-shell .settings-nav-link:hover {
+    transform: none !important;
+    background: var(--ui-info-bg) !important;
+    color: var(--color-primary-ink) !important;
+}
+body.admin-app .admin-settings-shell .settings-nav-link.bg-indigo-100,
+body.admin-app .admin-settings-shell .settings-nav-link.text-indigo-700 {
+    background: color-mix(in srgb, var(--color-primary) 13%, var(--color-card-bg)) !important;
+    color: var(--color-primary-ink) !important;
+    font-weight: 600 !important;
+    box-shadow: inset 3px 0 0 var(--color-primary-solid);
+    border-radius: 0.45rem 0.65rem 0.65rem 0.45rem !important;
+}
+body.admin-app #settings-quick-nav p.px-2.pb-1 {
+    padding: 0 0.68rem 0.2rem !important;
+    font-size: 0.7rem !important;
+    letter-spacing: 0.03em !important;
+    color: var(--color-text-light) !important;
+}
+body.admin-app #settings-quick-nav nav.space-y-1 > a + a {
+    margin-top: 0.15rem !important;
+}
+body.admin-app #settings-quick-nav h3 {
+    font-size: 0.86rem !important;
+    color: var(--color-text) !important;
+}
+
+@media (min-width: 1280px) {
+    body.admin-app .admin-settings-shell {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) 15.25rem !important;
+        column-gap: 1.25rem !important;
+        row-gap: 0 !important;
+        align-items: start !important;
+    }
+    body.admin-app .admin-settings-shell > div.space-y-8 {
+        grid-column: 1;
+        grid-row: 1;
+        margin-top: 0 !important;
+    }
+    body.admin-app #settings-quick-nav {
+        grid-column: 2 !important;
+        grid-row: 1 !important;
+        position: sticky !important;
+        top: 5.25rem !important;
+        right: auto !important;
+        width: 100% !important;
+        max-height: calc(100vh - 6.5rem) !important;
+        display: flex !important;
+        padding: 0.85rem 0.8rem !important;
+        border-radius: 1.125rem !important;
+        box-shadow: 0 12px 28px -24px rgba(15, 23, 42, 0.3) !important;
+        z-index: 20 !important;
+    }
+    body.admin-app #settings-quick-nav > div > div.space-y-3 > div + div {
+        margin-top: 0.65rem !important;
+    }
+}
+@media (max-width: 1279px) {
+    body.admin-app #settings-quick-nav {
+        padding: 1rem !important;
+        border-radius: 1rem !important;
+    }
+    body.admin-app #settings-nav-toggle {
+        top: auto !important;
+        bottom: 5.2rem !important;
+        background: var(--color-primary-solid) !important;
+        color: var(--color-on-primary) !important;
+        box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.35) !important;
+    }
+}
+
+/* 8. 仪表盘：压缩说明头、统计小卡 2x3、小工具自然高度对齐 */
+body.admin-app .admin-page-content > div.space-y-4 > .admin-panel:first-child {
+    padding: 0.85rem 1.15rem !important;
+    border-radius: 1rem !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+}
+body.admin-app .admin-page-content > div.space-y-4 > .admin-panel:first-child h2 {
+    font-size: 1rem !important;
+}
+body.admin-app .admin-page-content > div.space-y-4 > .admin-panel:first-child p {
+    font-size: 0.8rem !important;
+    color: var(--color-text-light) !important;
+}
+body.admin-app .admin-page-content > div.space-y-4 > .admin-panel:first-child button {
+    min-height: 2rem !important;
+    padding: 0.3rem 0.75rem !important;
+    white-space: nowrap;
+}
+body.admin-app .dashboard-widget {
+    padding: 1.15rem !important;
+    border-radius: 1.125rem !important;
+}
+body.admin-app .admin-page-content div.grid.grid-cols-1.xl\:grid-cols-2:has(> .dashboard-widget) {
+    align-items: start !important;
+    gap: 1.15rem !important;
+}
+body.admin-app .dashboard-widget > div:first-child h2 {
+    font-size: 1.02rem !important;
+    color: var(--color-text) !important;
+}
+body.admin-app .dashboard-widget .grid.grid-cols-1.md\:grid-cols-2.lg\:grid-cols-3,
+body.admin-app #stats-container > div.grid {
+    gap: 0.7rem !important;
+}
+body.admin-app #stats-container .dashboard-stat-tile {
+    background: color-mix(in srgb, var(--color-background-alt) 60%, var(--color-card-bg) 40%) !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 12%, var(--color-border)) !important;
+    box-shadow: none !important;
+    border-radius: 0.85rem !important;
+    padding: 0.7rem 0.8rem !important;
+}
+body.admin-app #stats-container .dashboard-stat-tile p.text-gray-500 {
+    color: var(--color-text-light) !important;
+}
+body.admin-app #stats-container .dashboard-stat-tile p.text-gray-800 {
+    color: var(--color-text) !important;
+}
+body.admin-app #quick-draft-form {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.7rem !important;
+}
+body.admin-app #quick-draft-form.space-y-3 > * + * {
+    margin-top: 0 !important;
+}
+body.admin-app #quick-draft-form label {
+    font-size: 0.8rem !important;
+    color: var(--color-text-light) !important;
+}
+body.admin-app #quick-draft-title,
+body.admin-app #quick-draft-content {
+    border-radius: 0.65rem !important;
+    border-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-border)) !important;
+}
+body.admin-app [data-widget-id="recent-comments"] .space-y-3 {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.6rem !important;
+}
+body.admin-app [data-widget-id="recent-comments"] .space-y-3 > * + * {
+    margin-top: 0 !important;
+}
+body.admin-app [data-widget-id="recent-comments"] .space-y-3 > div.border {
+    border-radius: 0.8rem !important;
+    border-color: color-mix(in srgb, var(--color-primary) 12%, var(--color-border)) !important;
+    padding: 0.65rem 0.85rem !important;
+    background: color-mix(in srgb, var(--color-background-alt) 50%, var(--color-card-bg) 50%) !important;
+}
+body.admin-app [data-widget-id="recent-comments"] .mt-3 {
+    margin-top: 0.5rem !important;
+}
+body.admin-app [data-widget-id="recent-comments"] button {
+    min-height: 1.85rem;
+    border-radius: 0.5rem !important;
+}
+
+/* 9. 媒体库：收紧多层工具条，网格卡片等高对齐 */
+body.admin-app .media-admin-page.space-y-6 > * + * {
+    margin-top: 0.9rem !important;
+}
+body.admin-app .media-admin-page .admin-section-card {
+    border-radius: 0.95rem !important;
+    padding: 0.8rem 1rem !important;
+    background: var(--color-card-bg) !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border-color: color-mix(in srgb, var(--color-primary) 13%, var(--color-border)) !important;
+}
+body.admin-app .media-admin-page .admin-section-card.gap-4 {
+    gap: 0.65rem !important;
+}
+body.admin-app .media-admin-page .admin-section-card:has(#duplicate-groups-preview) {
+    padding: 0.65rem 1rem !important;
+}
+body.admin-app #duplicate-groups-preview {
+    margin-top: 0.3rem !important;
+}
+body.admin-app #upload-drop-zone {
+    padding: 0.75rem 1rem !important;
+    border-radius: 0.95rem !important;
+    border: 1.5px dashed color-mix(in srgb, var(--color-primary) 34%, var(--color-border)) !important;
+    background: color-mix(in srgb, var(--color-primary) 6%, var(--color-card-bg) 94%) !important;
+    background-image: none !important;
+}
+body.admin-app #upload-drop-zone svg {
+    height: 1.65rem !important;
+    width: 1.65rem !important;
+    color: var(--color-primary-ink);
+}
+body.admin-app #media-grid:not(.media-list-view) {
+    align-items: stretch !important;
+}
+body.admin-app #media-grid:not(.media-list-view) .media-card {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    border-radius: 0.85rem !important;
+    background: var(--color-card-bg) !important;
+}
+body.admin-app #media-grid:not(.media-list-view) .media-preview-shell {
+    aspect-ratio: 4 / 3 !important;
+    height: auto !important;
+    flex: 0 0 auto !important;
+}
+body.admin-app #media-grid:not(.media-list-view) .media-meta {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    padding: 0.65rem 0.7rem !important;
+}
+body.admin-app #media-grid:not(.media-list-view) .media-filename-line {
+    display: block !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+body.admin-app #media-grid:not(.media-list-view) .media-folder-chip {
+    font-size: 0.68rem !important;
+    line-height: 1.2rem !important;
+}
+body.admin-app #media-grid:not(.media-list-view) .media-detail-line {
+    margin-top: auto !important;
+    padding-top: 0.35rem;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    white-space: nowrap !important;
+    gap: 0.3rem !important;
+}
+body.admin-app #media-grid .media-type-chip {
+    color: var(--color-primary-ink) !important;
+}
+body.admin-app .media-detail-button {
+    background: var(--color-primary-solid) !important;
+    background-image: none !important;
+    color: var(--color-on-primary) !important;
+    border-color: transparent !important;
+    border-radius: 0.55rem !important;
+}
+
+/* 10. 前台布局细节：正文双内边距消除、微动态底部合并、相关文章等高、搜索页去重框 */
+body.site-shell .article-detail-card .post-content {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    padding-top: 0.2rem !important;
+}
+body.site-shell .micro-detail-card .micro-detail-feedback {
+    padding: 0.75rem 1.25rem 0.35rem !important;
+    border-top-color: color-mix(in srgb, var(--color-primary) 14%, var(--color-border)) !important;
+    background: color-mix(in srgb, var(--color-background-alt) 48%, var(--color-card-bg) 52%) !important;
+    background-image: none !important;
+}
+body.site-shell .micro-detail-card .micro-detail-feedback [data-reaction-widget] {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.4rem 0.75rem !important;
+}
+body.site-shell .micro-detail-card [data-reaction-summary] {
+    font-size: 0.74rem !important;
+    color: var(--color-text-light) !important;
+    margin-left: auto;
+    text-align: right;
+}
+body.site-shell .micro-detail-card .micro-detail-footer {
+    padding: 0.4rem 1.25rem 0.85rem !important;
+    border-top: 0 !important;
+    background: color-mix(in srgb, var(--color-background-alt) 48%, var(--color-card-bg) 52%) !important;
+    background-image: none !important;
+    gap: 0.5rem !important;
+}
+body.site-shell .micro-detail-card .micro-detail-action-chip {
+    white-space: nowrap;
+}
+body.site-shell .related-posts-grid {
+    gap: 0.65rem !important;
+    align-items: stretch !important;
+}
+body.site-shell .related-posts-grid .related-post-card {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    border-radius: 0.85rem !important;
+}
+body.site-shell .related-posts-grid .related-post-link-cover {
+    flex: 1 1 auto;
+    align-items: center !important;
+    gap: 0.65rem !important;
+    padding: 0.55rem !important;
+}
+body.site-shell .related-posts-grid .related-post-thumb {
+    width: 4rem !important;
+    height: 3.5rem !important;
+    flex: 0 0 4rem !important;
+    border-radius: 0.6rem !important;
+}
+body.site-shell .related-posts-grid .related-post-copy {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+}
+body.site-shell .related-posts-grid .related-post-link-cover .related-post-title {
+    min-height: 2.5rem;
+}
+
+body.site-shell .search-page-shell {
+    padding-top: 1.25rem !important;
+    padding-bottom: 2.5rem !important;
+}
+body.site-shell .search-hero {
+    padding: clamp(1.1rem, 2.4vw, 1.5rem) !important;
+    border-radius: 1.25rem !important;
+    margin-bottom: 0.85rem !important;
+}
+body.site-shell .search-hero-title {
+    font-size: clamp(1.55rem, 3vw, 2.05rem) !important;
+}
+body.site-shell .search-console {
+    margin-bottom: 1.15rem !important;
+    border-radius: 1.25rem !important;
+}
+body.site-shell .search-results-summary {
+    padding: 0.9rem 1.1rem !important;
+    border-radius: 1rem !important;
+    background: var(--color-card-bg) !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 14%, var(--color-border)) !important;
+}
+body.site-shell .search-results-summary h2 {
+    font-size: 1.05rem !important;
+}
+body.site-shell .search-results-summary h2 span {
+    color: var(--color-primary-ink) !important;
+}
+body.site-shell .search-results-summary-hint {
+    margin-top: 0.35rem !important;
+}
+
+@media (max-width: 767px) {
+    body.site-shell .article-detail-card > header {
+        padding: 1.15rem !important;
+    }
+    body.site-shell .article-detail-card [class*="p-6"][class*="md:p-8"] {
+        padding: 1.15rem !important;
+    }
+    body.site-shell .micro-detail-card .micro-detail-feedback,
+    body.site-shell .micro-detail-card .micro-detail-footer {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+    body.site-shell .micro-detail-card [data-reaction-summary] {
+        flex: 1 1 100%;
+        text-align: left;
+        margin-left: 0;
+        font-size: 0.7rem !important;
+    }
+    body.site-shell .search-page-shell .container {
+        padding-left: 0.85rem;
+        padding-right: 0.85rem;
+    }
+}
+
+/* ===== 第二轮布局细节复核修正（桌面粘性侧栏 / 右下角紧凑保存条 / 左对齐正文） ===== */
+@media (min-width: 901px) {
+    body.admin-app #admin-sidebar.admin-sidebar-shell {
+        position: sticky !important;
+        top: 0 !important;
+        align-self: flex-start !important;
+        height: 100vh !important;
+        min-height: 100vh !important;
+        max-height: 100vh !important;
+        z-index: 45 !important;
+    }
+}
+
+/* 保存条收敛为右下角紧凑胶囊，减少滚动中途对输入区域的遮挡 */
+body.admin-app #admin-settings-form {
+    padding-bottom: 4.5rem !important;
+}
+body.admin-app #settings-save-dock {
+    width: fit-content !important;
+    max-width: 100% !important;
+    margin-left: auto !important;
+    margin-right: 0 !important;
+    bottom: 0.9rem !important;
+    padding: 0.55rem 0.7rem 0.55rem 1rem !important;
+}
+body.admin-app #settings-save-dock > div:first-child {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 0.75rem !important;
+}
+body.admin-app #settings-save-dock .min-w-0 {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+body.admin-app #settings-save-dock p.text-sm {
+    font-size: 0.8rem !important;
+    white-space: nowrap !important;
+}
+body.admin-app #settings-save-dock p.text-xs {
+    font-size: 0.7rem !important;
+    white-space: nowrap !important;
+    margin-top: 0.05rem !important;
+}
+body.admin-app #settings-save-button {
+    min-height: 2.3rem !important;
+    padding: 0.4rem 1rem !important;
+    font-size: 0.84rem !important;
+}
+@media (max-width: 767px) {
+    body.admin-app #settings-save-dock {
+        width: 100% !important;
+        padding: 0.5rem 0.7rem !important;
+    }
+    body.admin-app #settings-save-dock p.text-xs {
+        display: none !important;
+    }
+}
+
+/* 文章表格表头与链接可读性 */
+body.admin-app .admin-posts-shell .admin-list-table thead th {
+    white-space: nowrap !important;
+    letter-spacing: normal !important;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+    color: var(--color-text-light) !important;
+}
+body.admin-app .admin-accent-link,
+body.admin-app .admin-post-title-link {
+    color: var(--color-primary-ink) !important;
+}
+body.admin-app .admin-posts-shell .admin-inline-badge-list span:not([data-inline-trigger]) {
+    color: var(--color-primary-ink) !important;
+}
+@media (max-width: 1023px) {
+    body.admin-app .admin-posts-shell .admin-inline-trigger {
+        opacity: 0.62 !important;
+        border-color: transparent !important;
+        background: transparent !important;
+        color: var(--color-text-light) !important;
+        width: 1.4rem !important;
+        height: 1.4rem !important;
+    }
+    body.admin-app .admin-posts-shell .admin-inline-region:hover .admin-inline-trigger,
+    body.admin-app .admin-posts-shell .admin-inline-region:focus-within .admin-inline-trigger {
+        opacity: 1 !important;
+    }
+}
+
+/* 评论列微调：作者头像更紧凑、IP 归属地最多两行，避免单行撑出超高行 */
+body.admin-app .comments-admin-page .admin-list-table {
+    min-width: 1180px !important;
+}
+body.admin-app .comments-admin-page .admin-list-table td:nth-child(2) img {
+    width: 2rem !important;
+    height: 2rem !important;
+}
+body.admin-app .comments-admin-page .admin-list-table td:nth-child(2) .flex {
+    gap: 0.5rem !important;
+}
+body.admin-app .comments-admin-page .ip-location {
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    line-height: 1.3 !important;
+    font-size: 0.66rem !important;
+    max-width: 6.5rem;
+}
+
+/* 媒体卡片标题行不换行，保证任意位置卡片高度一致 */
+body.admin-app #media-grid .media-title-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.45rem !important;
+}
+body.admin-app #media-grid .media-title-row > p {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+}
+body.admin-app #media-grid .media-title-row > .media-type-chip {
+    flex: 0 0 auto !important;
+}
+body.admin-app .media-admin-page .admin-section-card:has(#duplicate-groups-preview) .text-sm {
+    font-size: 0.85rem !important;
+}
+
+/* 桌面正文与标题/摘要左边线对齐，同时保留舒适阅读行宽 */
+@media (min-width: 768px) {
+    body.site-shell .article-detail-card .article-content > * {
+        margin-left: 0 !important;
+        margin-right: auto !important;
+        max-width: 58rem !important;
+    }
+}
+
+
+/* ===== 第三轮微调：评论表完整入屏、移动端文章卡四行语义序、设置导航静态入口 ===== */
+body.admin-app .comments-admin-page .admin-list-table {
+    min-width: 100% !important;
+    width: 100% !important;
+}
+body.admin-app .comments-admin-page .admin-list-table th,
+body.admin-app .comments-admin-page .admin-list-table tbody td {
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+}
+body.admin-app .comments-admin-page .admin-list-table td:nth-child(8) {
+    font-size: 0.76rem !important;
+}
+body.admin-app .comments-admin-page .ip-location {
+    max-width: 5.4rem !important;
+}
+body.admin-app .comments-admin-page td:nth-child(9) .admin-action-links {
+    flex-wrap: wrap !important;
+    gap: 0.3rem !important;
+}
+
+@media (max-width: 1023px) {
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(2) { order: 1; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(3) { order: 2; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(5) { order: 3; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(6) { order: 4; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(8) {
+        order: 5;
+        margin-left: 0 !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(7) {
+        order: 6;
+        margin-left: auto !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(9) { order: 7; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(1) {
+        order: 8;
+        margin-top: 0.2rem;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(4) {
+        order: 9;
+        margin-left: auto !important;
+    }
+}
+
+@media (max-width: 1279px) {
+    body.admin-app #settings-nav-toggle {
+        position: static !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        margin: 0 0 0.85rem !important;
+        bottom: auto !important;
+        top: auto !important;
+        min-height: 2.2rem !important;
+        padding: 0.35rem 0.9rem !important;
+        border-radius: 999px !important;
+        font-size: 0.78rem !important;
+    }
+}
+
+
+/* 微调收尾：移动文章卡勾选归位到状态行、操作栏独占末行；评论 IP 归属地按词换行 */
+@media (max-width: 1023px) {
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(1) {
+        order: 2;
+        flex: 0 0 auto !important;
+        margin-left: 0 !important;
+        margin-top: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(3) { order: 3; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(5) { order: 4; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(6) { order: 5; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(8) {
+        order: 6;
+        flex: 0 0 auto !important;
+        margin-left: 0 !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(7) { order: 7; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(9) { order: 8; }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody td:nth-child(4) {
+        order: 9;
+        flex: 1 1 100% !important;
+        display: flex !important;
+        justify-content: flex-end !important;
+        margin-left: 0 !important;
+    }
+    body.admin-app .admin-posts-shell table.admin-list-table tbody tr[data-post-row] {
+        row-gap: 0.5rem !important;
+    }
+}
+body.admin-app .comments-admin-page .admin-list-table td:nth-child(6) {
+    word-break: normal !important;
+    overflow-wrap: break-word !important;
+}

@@ -1,61 +1,61 @@
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-    <div class="admin-panel p-4 flex items-center">
-        <div class="mr-3 h-11 w-11 rounded-xl bg-green-500 text-white inline-flex items-center justify-center">
+<div class="grid grid-cols-2 xl:grid-cols-3 gap-3">
+    <div class="dashboard-stat-tile admin-panel flex min-w-0 items-center">
+        <div class="mr-2.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-green-500 text-white sm:h-10 sm:w-10">
             <i class="fas fa-check-circle"></i>
         </div>
-        <div>
-            <p class="text-xs text-gray-500">已发布文章</p>
-            <p class="text-xl font-bold text-gray-800">{{ stats.published_posts }}</p>
+        <div class="min-w-0">
+            <p class="truncate text-xs text-gray-500">已发布文章</p>
+            <p class="text-lg font-bold leading-tight text-gray-800 sm:text-xl">{{ stats.published_posts }}</p>
         </div>
     </div>
 
-    <div class="admin-panel p-4 flex items-center">
-        <div class="mr-3 h-11 w-11 rounded-xl bg-yellow-500 text-white inline-flex items-center justify-center">
+    <div class="dashboard-stat-tile admin-panel flex min-w-0 items-center">
+        <div class="mr-2.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-yellow-500 text-white sm:h-10 sm:w-10">
             <i class="fas fa-pencil-alt"></i>
         </div>
-        <div>
-            <p class="text-xs text-gray-500">草稿箱</p>
-            <p class="text-xl font-bold text-gray-800">{{ stats.draft_posts }}</p>
+        <div class="min-w-0">
+            <p class="truncate text-xs text-gray-500">草稿箱</p>
+            <p class="text-lg font-bold leading-tight text-gray-800 sm:text-xl">{{ stats.draft_posts }}</p>
         </div>
     </div>
 
-    <div class="admin-panel p-4 flex items-center">
-        <div class="mr-3 h-11 w-11 rounded-xl bg-blue-500 text-white inline-flex items-center justify-center">
+    <div class="dashboard-stat-tile admin-panel flex min-w-0 items-center">
+        <div class="mr-2.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500 text-white sm:h-10 sm:w-10">
             <i class="fas fa-comments"></i>
         </div>
-        <div>
-            <p class="text-xs text-gray-500">总评论数</p>
-            <p class="text-xl font-bold text-gray-800">{{ stats.total_comments }}</p>
+        <div class="min-w-0">
+            <p class="truncate text-xs text-gray-500">总评论数</p>
+            <p class="text-lg font-bold leading-tight text-gray-800 sm:text-xl">{{ stats.total_comments }}</p>
         </div>
     </div>
 
-    <div class="admin-panel p-4 flex items-center">
-        <div class="mr-3 h-11 w-11 rounded-xl bg-red-500 text-white inline-flex items-center justify-center">
+    <div class="dashboard-stat-tile admin-panel flex min-w-0 items-center">
+        <div class="mr-2.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-500 text-white sm:h-10 sm:w-10">
             <i class="fas fa-hourglass-half"></i>
         </div>
-        <div>
-            <p class="text-xs text-gray-500">待审核评论</p>
-            <p class="text-xl font-bold text-gray-800">{{ stats.pending_comments }}</p>
+        <div class="min-w-0">
+            <p class="truncate text-xs text-gray-500">待审核评论</p>
+            <p class="text-lg font-bold leading-tight text-gray-800 sm:text-xl">{{ stats.pending_comments }}</p>
         </div>
     </div>
 
-    <div class="admin-panel p-4 flex items-center">
-        <div class="mr-3 h-11 w-11 rounded-xl bg-purple-500 text-white inline-flex items-center justify-center">
+    <div class="dashboard-stat-tile admin-panel flex min-w-0 items-center">
+        <div class="mr-2.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-purple-500 text-white sm:h-10 sm:w-10">
             <i class="fas fa-folder"></i>
         </div>
-        <div>
-            <p class="text-xs text-gray-500">分类总数</p>
-            <p class="text-xl font-bold text-gray-800">{{ stats.total_categories }}</p>
+        <div class="min-w-0">
+            <p class="truncate text-xs text-gray-500">分类总数</p>
+            <p class="text-lg font-bold leading-tight text-gray-800 sm:text-xl">{{ stats.total_categories }}</p>
         </div>
     </div>
 
-    <div class="admin-panel p-4 flex items-center">
-        <div class="mr-3 h-11 w-11 rounded-xl bg-indigo-500 text-white inline-flex items-center justify-center">
+    <div class="dashboard-stat-tile admin-panel flex min-w-0 items-center">
+        <div class="mr-2.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500 text-white sm:h-10 sm:w-10">
             <i class="fas fa-tags"></i>
         </div>
-        <div>
-            <p class="text-xs text-gray-500">标签总数</p>
-            <p class="text-xl font-bold text-gray-800">{{ stats.total_tags }}</p>
+        <div class="min-w-0">
+            <p class="truncate text-xs text-gray-500">标签总数</p>
+            <p class="text-lg font-bold leading-tight text-gray-800 sm:text-xl">{{ stats.total_tags }}</p>
         </div>
     </div>
 </div>

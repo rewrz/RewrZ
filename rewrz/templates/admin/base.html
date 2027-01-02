@@ -334,13 +334,15 @@
 
         <div id="admin-content" class="admin-main-shell">
             <div class="admin-page-shell">
-                <header class="admin-topbar flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                    <button type="button" id="admin-sidebar-toggle" class="admin-sidebar-toggle" aria-label="收起侧边栏">
-                        <i class="fas fa-angle-double-left"></i>
-                        <span class="admin-sidebar-toggle-label">收起侧栏</span>
-                    </button>
-                    <h1 class="admin-page-title text-2xl md:text-3xl font-semibold">{% block page_title %}{% endblock %}</h1>
-                    <div class="flex flex-wrap items-center gap-3 md:gap-4 text-sm">
+                <header class="admin-topbar">
+                    <div class="admin-topbar-left">
+                        <button type="button" id="admin-sidebar-toggle" class="admin-sidebar-toggle" aria-label="收起侧边栏">
+                            <i class="fas fa-angle-double-left"></i>
+                            <span class="admin-sidebar-toggle-label">收起侧栏</span>
+                        </button>
+                        <h1 class="admin-page-title">{% block page_title %}{% endblock %}</h1>
+                    </div>
+                    <div class="admin-topbar-actions">
                         {% set admin_user_name = user.display_name if user.display_name else user.username %}
                         {% set admin_avatar_url = user.avatar_url if user.avatar_url else ('/media/avatar/' ~ (user.email | md5) ~ '?s=48' if user.email else '/static/images/default-avatar.png') %}
                         <span class="admin-chip">

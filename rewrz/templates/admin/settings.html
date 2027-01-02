@@ -5,9 +5,9 @@
 {% block content %}
 
 
-<form id="admin-settings-form" hx-post="{{ request.state.admin_path }}/settings" hx-target="#admin-content" hx-swap="outerHTML" hx-select="#admin-content" class="space-y-6 pb-32">
+<form id="admin-settings-form" hx-post="{{ request.state.admin_path }}/settings" hx-target="#admin-content" hx-swap="outerHTML" hx-select="#admin-content" class="space-y-5 pb-8">
     <input type="hidden" hidden name="csrf_token" value="{{ request.state.csrf_token }}">
-    <div class="settings-intro-card bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-lg p-5">
+    <div class="settings-intro-card rounded-2xl border p-4 md:p-5">
         <h2 class="text-lg font-semibold text-gray-900">设置说明</h2>
         <p class="mt-1 text-sm text-gray-600">此页面用于管理站点公共配置。建议按从上到下顺序配置，最后统一点击“保存所有设置”。</p>
     </div>
@@ -668,6 +668,8 @@
         </div>
 
     <!-- 后台路径配置 -->
+    </div>
+
     <div id="section-admin-path" class="settings-section-card bg-white p-6 rounded-lg shadow-md scroll-mt-24">
         <h2 class="text-2xl font-semibold text-gray-800 mb-1">
             <i class="fas fa-shield-alt text-gray-600 mr-2"></i>
@@ -801,6 +803,8 @@
     </div>
 
     <!-- 主页个性化设置 -->
+    </div>
+
     <div id="section-homepage" class="settings-section-card bg-white p-6 rounded-lg shadow-md scroll-mt-24">
         <h2 class="text-2xl font-semibold text-gray-800 mb-1">
             <i class="fas fa-home text-indigo-600 mr-2"></i>
@@ -895,8 +899,11 @@
         </div>
     </div>
 
-    <!-- 悬浮保存栏 -->
-    <div id="settings-save-dock" class="fixed bottom-5 left-4 right-4 z-40 rounded-2xl border border-blue-100 bg-white/95 backdrop-blur shadow-xl px-4 py-3 md:left-6 md:right-6 md:w-auto lg:right-[21rem]">
+    </div>
+    </div>
+
+    <!-- 底部吸附保存栏：位于表单文档流内，吸附于设置列底部，不遮挡侧栏 -->
+    <div id="settings-save-dock" class="settings-save-dock">
         <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div class="min-w-0">
                 <p class="text-sm font-semibold text-gray-800">设置更改即时可保存</p>
@@ -909,41 +916,14 @@
                     <span>{{ message }}</span>
                 </div>
                 {% endif %}
-                <button id="settings-save-button" type="button" form="admin-settings-form" hx-post="{{ request.state.admin_path }}/settings" hx-include="#admin-settings-form" hx-target="#admin-content" hx-swap="outerHTML" hx-select="#admin-content" class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                <button id="settings-save-button" type="button" form="admin-settings-form" hx-post="{{ request.state.admin_path }}/settings" hx-include="#admin-settings-form" hx-target="#admin-content" hx-swap="outerHTML" hx-select="#admin-content" class="admin-primary-btn settings-save-btn">
                     <i class="fas fa-save mr-2"></i>保存所有设置
                 </button>
             </div>
         </div>
     </div>
-    </div>
-    </div>
 </form>
 
-<style>
-    .admin-settings-shell #settings-quick-nav {
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(248, 250, 252, 0.9));
-        border-color: rgba(224, 231, 255, 0.9);
-        box-shadow: 0 20px 48px rgba(79, 70, 229, 0.12);
-    }
-
-    .admin-settings-shell .settings-nav-link {
-        transition: all 0.18s ease;
-    }
-
-    .admin-settings-shell .settings-nav-link:hover {
-        transform: translateX(2px);
-    }
-
-    .admin-settings-shell #settings-save-dock {
-        right: 1.5rem;
-    }
-
-    @media (min-width: 1280px) {
-        .admin-settings-shell #settings-quick-nav {
-            width: 15.5rem;
-        }
-    }
-</style>
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {
