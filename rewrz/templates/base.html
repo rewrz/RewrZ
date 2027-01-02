@@ -752,6 +752,7 @@
     {# 动态加载的特效脚本与音效需要同一版本的 ?v=，避免浏览器或 CDN 继续使用旧缓存 #}
     <script>
         window.__STATIC_ASSET_VERSIONS__ = {{ static_asset_versions('js/effects', 'audio/effects') | tojson }};
+        window.__SITE_TIMEZONE__ = {{ site_timezone | default('Asia/Shanghai') | tojson }};
     </script>
     <!-- 特效管理器必须先于站点壳执行：site-shell 初始化时会立即调用 effectManager.startEffect -->
     <script src="{{ static_asset(request, 'js/effects/effect-sound.js') }}" defer></script>

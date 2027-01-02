@@ -1057,6 +1057,7 @@ def register_template_filters(app):
     templates.env.filters['content_lazy_images'] = content_lazy_images_filter
     templates.env.globals['static_asset'] = static_asset
     templates.env.globals['static_asset_versions'] = static_asset_versions
+    templates.env.globals['site_timezone'] = getattr(settings, 'SITE_TIMEZONE', 'Asia/Shanghai')
     
     return templates
 
@@ -1111,5 +1112,6 @@ def get_templates():
         _templates.env.filters['content_lazy_images'] = content_lazy_images_filter
         _templates.env.globals['static_asset'] = static_asset
         _templates.env.globals['static_asset_versions'] = static_asset_versions
+        _templates.env.globals['site_timezone'] = getattr(settings, 'SITE_TIMEZONE', 'Asia/Shanghai')
 
     return _templates

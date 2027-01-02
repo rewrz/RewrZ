@@ -13,6 +13,72 @@ const THEME_UI_META = {
 };
 const DARK_MODE_THEMES = new Set(['dark', 'galaxy']);
 
+// 与后端 build_theme_contrast_tokens 同口径：即时预览预设主题时同步算出对比度安全的按钮/文字色
+function parseHexRgb(value) {
+  const raw = String(value || '').trim().replace(/^#/, '');
+  const hex = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
+  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return null;
+  return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+}
+
+function relLuminance(rgb) {
+  const lin = rgb.map((ch) => {
+    const c = ch / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+}
+
+function wcagContrast(a, b) {
+  const ra = parseHexRgb(a), rb = parseHexRgb(b);
+  if (!ra || !rb) return 1;
+  const la = relLuminance(ra), lb = relLuminance(rb);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+function mixHex(a, b, weightA) {
+  const ra = parseHexRgb(a), rb = parseHexRgb(b);
+  if (!ra || !rb) return a;
+  const w = Math.max(0, Math.min(1, weightA));
+  const hex = ra.map((ch, i) => {
+    const v = Math.round(ch * w + rb[i] * (1 - w));
+    return v.toString(16).padStart(2, '0');
+  }).join('');
+  return '#' + hex;
+}
+
+function deriveContrastTokens(variables) {
+  const primary = variables['--color-primary'];
+  const cardBg = variables['--color-card-bg'];
+  const textColor = variables['--color-text'] || '#0f172a';
+  if (!parseHexRgb(primary) || !parseHexRgb(cardBg)) return {};
+  const onLight = '#ffffff', onDark = '#1a1626';
+  let solid = primary, onSolid = onLight;
+  if (wcagContrast(primary, onLight) >= 4.6) {
+    solid = primary; onSolid = onLight;
+  } else if (wcagContrast(primary, onDark) >= 4.6) {
+    solid = primary; onSolid = onDark;
+  } else {
+    let darkCand = primary, darkStep = 99, lightCand = primary, lightStep = 99;
+    for (let i = 1; i <= 40; i++) {
+      const s = i * 0.025, c = mixHex('#000000', primary, s);
+      if (wcagContrast(c, onLight) >= 4.7) { darkCand = c; darkStep = s; break; }
+    }
+    for (let i = 1; i <= 40; i++) {
+      const s = i * 0.025, c = mixHex('#ffffff', primary, s);
+      if (wcagContrast(c, onDark) >= 4.9) { lightCand = c; lightStep = s; break; }
+    }
+    if (darkStep <= lightStep + 0.12) { solid = darkCand; onSolid = onLight; }
+    else { solid = lightCand; onSolid = onDark; }
+  }
+  let ink = primary;
+  for (let i = 1; i <= 40; i++) {
+    ink = mixHex(textColor, primary, i * 0.025);
+    if (wcagContrast(ink, cardBg) >= 5.8) break;
+  }
+  return { '--color-primary-solid': solid, '--color-on-primary': onSolid, '--color-primary-ink': ink };
+}
+
 const THEME_VARIABLE_PRESETS = {
   light: {
     '--color-primary': '#6366f1',
@@ -358,7 +424,7 @@ class SiteShellController {
     if (!THEME_VARIABLE_PRESETS[theme]) {
       return;
     }
-    const variables = this.getThemeVariables(theme);
+    const variables = Object.assign({}, this.getThemeVariables(theme), deriveContrastTokens(this.getThemeVariables(theme)));
     Object.entries(variables).forEach(([name, value]) => {
       this.root.style.setProperty(name, value);
     });

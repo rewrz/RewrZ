@@ -3096,7 +3096,7 @@ body.site-shell .comments-section > div:first-child #comment-count-badge {
 }
 
 body.site-shell .anime-page-shell .anime-license-box a {
-    color: color-mix(in srgb, var(--color-primary) 74%, var(--color-text) 26%) !important;
+    color: var(--color-primary-ink) !important;
 }
 
 body.site-shell .anime-page-shell .anime-content pre code.hljs,
@@ -3169,7 +3169,7 @@ body.site-shell .page-detail-section .page-content h6 {
 
 body.site-shell .page-detail-section .page-content a,
 body.site-shell .page-detail-section .page-license-box a {
-    color: color-mix(in srgb, var(--color-primary) 78%, var(--color-text) 22%) !important;
+    color: var(--color-primary-ink) !important;
 }
 
 body.site-shell .password-guard-card {
@@ -7177,4 +7177,650 @@ body.is-nsfw.is-nsfw-revealed .anime-hero-bg img {
         opacity: 0.6;
         transform: none;
     }
+}
+
+/* ==========================================================================
+   跨页面主题一致性与可读性收口（二次元萌化 / 多主题适配）
+   - 主色实底与前景色由后端 build_theme_contrast_tokens 按 WCAG 对比度计算；
+   - 语义徽标与提示框在浅/深主题下分别取高对比色值，不再把状态色混成主色。
+   ========================================================================== */
+:root {
+    --color-on-primary: #ffffff;
+    --color-primary-solid: var(--color-primary);
+    --color-primary-ink: color-mix(in srgb, var(--color-primary) 62%, var(--color-text) 38%);
+
+    --ui-info-bg: color-mix(in srgb, var(--color-primary) 10%, var(--color-card-bg));
+    --ui-info-border: color-mix(in srgb, var(--color-primary) 26%, var(--color-border));
+    --ui-info-ink: var(--color-primary-ink);
+
+    --ui-success-bg: color-mix(in srgb, #10b981 12%, var(--color-card-bg));
+    --ui-success-border: color-mix(in srgb, #10b981 34%, var(--color-border));
+    --ui-success-ink: #0b6e4f;
+
+    --ui-warning-bg: color-mix(in srgb, #f59e0b 14%, var(--color-card-bg));
+    --ui-warning-border: color-mix(in srgb, #f59e0b 36%, var(--color-border));
+    --ui-warning-ink: #8a4b06;
+
+    --ui-danger-bg: color-mix(in srgb, #f43f5e 11%, var(--color-card-bg));
+    --ui-danger-border: color-mix(in srgb, #f43f5e 30%, var(--color-border));
+    --ui-danger-ink: #be123c;
+
+    --ui-neutral-bg: color-mix(in srgb, var(--color-background-alt) 60%, var(--color-card-bg) 40%);
+    --ui-neutral-border: color-mix(in srgb, var(--color-border) 70%, var(--color-card-bg) 30%);
+    --ui-neutral-ink: var(--color-text-light);
+}
+
+html.dark {
+    --ui-success-bg: color-mix(in srgb, #10b981 17%, var(--color-card-bg));
+    --ui-success-border: color-mix(in srgb, #34d399 36%, var(--color-border));
+    --ui-success-ink: #6ee7b7;
+
+    --ui-warning-bg: color-mix(in srgb, #f59e0b 16%, var(--color-card-bg));
+    --ui-warning-border: color-mix(in srgb, #fbbf24 34%, var(--color-border));
+    --ui-warning-ink: #fcd34d;
+
+    --ui-danger-bg: color-mix(in srgb, #fb7185 16%, var(--color-card-bg));
+    --ui-danger-border: color-mix(in srgb, #fb7185 36%, var(--color-border));
+    --ui-danger-ink: #fda4af;
+}
+
+/* 实底主按钮 / 激活胶囊：统一使用对比度安全的主色实底与对应前景色 */
+.admin-app .admin-primary-btn,
+.admin-app .admin-btn-primary,
+.admin-app button.bg-blue-600,
+.admin-app button.bg-blue-500,
+.admin-app button.bg-green-600,
+.admin-app button.bg-emerald-600,
+.admin-app button.bg-indigo-600,
+.admin-app button.bg-purple-600,
+.admin-app .select-from-media-btn,
+.admin-primary-btn,
+.admin-btn-primary,
+.admin-pagination-link.is-current,
+.editor-mode-button.is-active,
+body.site-shell .comment-submit,
+body.site-shell .format-switch-pill.is-active,
+body.site-shell .media-archive-pill.is-active,
+body.site-shell .timeline-marker-core,
+body.site-shell .publish-preset.is-primary {
+    background: var(--color-primary-solid) !important;
+    background-image: none !important;
+    color: var(--color-on-primary) !important;
+    border-color: color-mix(in srgb, var(--color-primary-solid) 76%, var(--color-border)) !important;
+}
+
+.admin-app .admin-primary-btn:hover,
+.admin-app .admin-btn-primary:hover,
+.admin-app button.bg-blue-600:hover,
+.admin-app button.bg-green-600:hover,
+.admin-app button.bg-emerald-600:hover,
+.admin-app .select-from-media-btn:hover,
+.admin-primary-btn:hover,
+.admin-btn-primary:hover,
+.editor-mode-button.is-active:hover,
+body.site-shell .comment-submit:hover,
+body.site-shell .format-switch-pill.is-active:hover {
+    background: var(--color-primary-solid) !important;
+    color: var(--color-on-primary) !important;
+    filter: brightness(1.05);
+    box-shadow: 0 14px 28px -16px color-mix(in srgb, var(--color-primary) 56%, transparent);
+}
+
+.admin-btn-primary {
+    border-radius: 0.75rem !important;
+    font-weight: 600;
+}
+
+/* 覆盖旧版带 ID 选择器的渐变按钮规则（其特异性高于普通类选择器） */
+body.admin-app .theme-admin-page #save-anniversaries,
+body.admin-app .theme-admin-page #add-anniversary,
+body.admin-app .theme-admin-page #add-schedule,
+body.admin-app .theme-admin-page #save-schedule,
+body.admin-app .theme-admin-page .admin-btn-primary,
+body.admin-app .admin-settings-shell .admin-btn-primary {
+    background: var(--color-primary-solid) !important;
+    background-image: none !important;
+    color: var(--color-on-primary) !important;
+    border-radius: 0.75rem !important;
+    font-weight: 600;
+}
+
+body.admin-app .theme-admin-page #save-anniversaries:hover,
+body.admin-app .theme-admin-page #add-anniversary:hover,
+body.admin-app .theme-admin-page #add-schedule:hover,
+body.admin-app .theme-admin-page #save-schedule:hover,
+body.admin-app .theme-admin-page .admin-btn-primary:hover {
+    background: var(--color-primary-solid) !important;
+    color: var(--color-on-primary) !important;
+    filter: brightness(1.05);
+}
+
+body.admin-app .theme-admin-page #preview-all-anniversaries,
+body.admin-app .theme-admin-page .preview-schedule,
+body.admin-app .theme-admin-page .preview-anniversary,
+body.admin-app .admin-settings-shell .select-from-media-btn,
+body.admin-app .admin-settings-shell #add-social-link,
+body.admin-app .admin-settings-shell .bg-blue-600,
+body.admin-app .admin-settings-shell .bg-green-600,
+body.admin-app .admin-settings-shell .bg-indigo-600,
+body.admin-app .admin-settings-shell .bg-blue-500,
+body.admin-app .theme-admin-page #add-schedule.btn-soft {
+    background: var(--ui-info-bg) !important;
+    background-image: none !important;
+    color: var(--color-primary-ink) !important;
+    border-color: var(--ui-info-border) !important;
+    border-radius: 0.75rem !important;
+    font-weight: 600;
+}
+
+body.admin-app .theme-admin-page .remove-anniversary,
+body.admin-app .theme-admin-page .remove-schedule,
+body.admin-app .theme-admin-page .effect-preview-btn[data-effect="stop"],
+body.admin-app .admin-settings-shell .bg-red-600,
+body.admin-app .theme-admin-page .admin-btn-danger {
+    background: var(--ui-danger-bg) !important;
+    background-image: none !important;
+    color: var(--ui-danger-ink) !important;
+    border-color: var(--ui-danger-border) !important;
+    border-radius: 0.75rem !important;
+    font-weight: 600;
+}
+
+body.admin-app .theme-admin-page .preview-anniversary:hover,
+body.admin-app .theme-admin-page .preview-schedule:hover,
+body.admin-app .theme-admin-page #preview-all-anniversaries:hover,
+body.admin-app .admin-settings-shell .admin-btn-soft:hover {
+    background: color-mix(in srgb, var(--color-primary) 16%, var(--color-card-bg)) !important;
+    color: var(--color-primary-ink) !important;
+}
+
+/* 柔和主色按钮（预览、次要操作） */
+.admin-btn-soft,
+.theme-admin-page .preview-anniversary,
+.admin-app button.bg-blue-400 {
+    background: var(--ui-info-bg) !important;
+    background-image: none !important;
+    color: var(--color-primary-ink) !important;
+    border: 1px solid var(--ui-info-border) !important;
+    border-radius: 0.65rem;
+    font-weight: 600;
+}
+
+.admin-btn-soft:hover,
+.theme-admin-page .preview-anniversary:hover {
+    background: color-mix(in srgb, var(--color-primary) 18%, var(--color-card-bg)) !important;
+    color: var(--color-primary-ink) !important;
+    border-color: color-mix(in srgb, var(--color-primary) 44%, var(--color-border)) !important;
+}
+
+/* 危险按钮：保留玫瑰红语义，但用柔底高对比文字，避免刺眼纯红 */
+.admin-btn-danger {
+    background: var(--ui-danger-bg) !important;
+    background-image: none !important;
+    color: var(--ui-danger-ink) !important;
+    border: 1px solid var(--ui-danger-border) !important;
+    border-radius: 0.65rem;
+    font-weight: 600;
+}
+
+.admin-btn-danger:hover {
+    background: color-mix(in srgb, #f43f5e 20%, var(--color-card-bg)) !important;
+    color: var(--ui-danger-ink) !important;
+}
+
+/* 后台徽标：成功 / 警告 / 危险 / 中性四色语义分明 */
+.admin-app .public-holiday-status.is-enabled,
+.admin-app .custom-anniversary-status.is-enabled,
+.admin-app .admin-status-badge-approved,
+.admin-app .admin-status-badge-success {
+    background: var(--ui-success-bg) !important;
+    color: var(--ui-success-ink) !important;
+    border-color: var(--ui-success-border) !important;
+}
+
+.admin-app .public-holiday-status:not(.is-enabled),
+.admin-app .custom-anniversary-status:not(.is-enabled),
+.admin-app .admin-status-badge-pending {
+    background: var(--ui-neutral-bg) !important;
+    color: var(--ui-neutral-ink) !important;
+    border-color: var(--ui-neutral-border) !important;
+}
+
+.admin-app .admin-status-badge-pending {
+    background: var(--ui-warning-bg) !important;
+    color: var(--ui-warning-ink) !important;
+    border-color: var(--ui-warning-border) !important;
+}
+
+.admin-app .admin-status-badge-danger {
+    background: var(--ui-danger-bg) !important;
+    color: var(--ui-danger-ink) !important;
+    border-color: var(--ui-danger-border) !important;
+}
+
+.admin-app .admin-soft-badge,
+.admin-app .public-holiday-type-badge,
+.admin-app .anniversary-type-badge {
+    background: var(--ui-info-bg) !important;
+    color: var(--color-primary-ink) !important;
+    border-color: var(--ui-info-border) !important;
+}
+
+.admin-app .admin-chip,
+.admin-app .settings-inline-code,
+.admin-app .media-type-chip,
+.admin-app .publish-preset {
+    background: var(--ui-info-bg) !important;
+    color: var(--color-primary-ink) !important;
+    border-color: var(--ui-info-border) !important;
+}
+
+.admin-app .admin-soft-btn {
+    background: color-mix(in srgb, var(--color-card-bg) 96%, transparent) !important;
+    color: var(--color-primary-ink) !important;
+    border-color: var(--ui-info-border) !important;
+}
+
+.admin-app .admin-soft-btn:hover {
+    background: var(--ui-info-bg) !important;
+    color: var(--color-primary-ink) !important;
+}
+
+.admin-app .admin-nav-link.active {
+    background: var(--ui-info-bg) !important;
+    color: var(--color-primary-ink) !important;
+    border-color: var(--ui-info-border) !important;
+}
+
+.admin-app .admin-nav-link.active .admin-nav-label {
+    color: inherit !important;
+}
+
+/* 后台提示框：同时覆盖带斜杠透明度的类（如 bg-blue-50/70）与普通浅色类 */
+.admin-app .admin-callout,
+.admin-app .bg-blue-50\/70,
+.admin-app .bg-blue-50\/80,
+.admin-app .bg-indigo-50\/70,
+.admin-app .bg-emerald-50\/70,
+.admin-app .bg-cyan-50,
+.admin-app .bg-sky-50 {
+    background: var(--ui-info-bg) !important;
+    border-color: var(--ui-info-border) !important;
+    color: var(--color-text) !important;
+}
+
+.admin-app .admin-callout-danger,
+.admin-app .bg-red-50\/70,
+.admin-app .bg-rose-50\/70 {
+    background: var(--ui-info-bg) !important;
+    border-color: var(--ui-info-border) !important;
+    color: var(--color-text) !important;
+}
+
+.admin-app .admin-callout {
+    border-radius: 0.85rem;
+    line-height: 1.65;
+}
+
+/* 特效页信息提示文字统一走主色高对比文字色 */
+.theme-admin-page .admin-callout strong {
+    color: var(--color-primary-ink);
+}
+
+/* 后台面板头部不再写死蓝/红底色，统一主题柔彩头部 */
+.theme-admin-page .theme-admin-panel-header,
+.admin-panel .theme-admin-panel-header {
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--color-primary) 14%, var(--color-card-bg)),
+        color-mix(in srgb, var(--color-primary) 5%, var(--color-card-bg))
+    ) !important;
+    border-bottom-color: color-mix(in srgb, var(--color-primary) 20%, var(--color-border)) !important;
+}
+
+.theme-admin-page .theme-admin-panel-header h2,
+.theme-admin-page .theme-admin-panel-header p {
+    color: var(--color-text) !important;
+}
+
+.theme-admin-page .theme-admin-panel-header p {
+    color: var(--color-text-light) !important;
+}
+
+/* 后台通用色板映射补齐（斜杠透明度、slate/cyan 色系、边框色） */
+.admin-app .bg-white\/80,
+.admin-app .bg-white\/90,
+.admin-app .bg-white\/95 {
+    background-color: color-mix(in srgb, var(--color-card-bg) 92%, transparent) !important;
+}
+
+.admin-app .bg-slate-50,
+.admin-app .bg-slate-50\/80,
+.admin-app .bg-gray-50\/80,
+.admin-app .bg-gray-100\/70,
+.admin-app .bg-gray-100\/80,
+.admin-app .bg-blue-50\/60,
+.admin-app .bg-indigo-50\/60 {
+    background-color: color-mix(in srgb, var(--color-background-alt) 55%, var(--color-card-bg) 45%) !important;
+}
+
+.admin-app .bg-slate-100,
+.admin-app .bg-slate-200\/60 {
+    background-color: color-mix(in srgb, var(--color-background-alt) 85%, var(--color-primary) 15%) !important;
+}
+
+.admin-app .border-gray-200,
+.admin-app .border-gray-300,
+.admin-app .border-slate-200,
+.admin-app .border-slate-200\/80,
+.admin-app .border-blue-100 {
+    border-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-border) 82%) !important;
+}
+
+.admin-app .text-slate-900,
+.admin-app .text-slate-800 {
+    color: var(--color-text) !important;
+}
+
+.admin-app .text-slate-700,
+.admin-app .text-slate-600,
+.admin-app .text-slate-500,
+.admin-app .text-slate-400 {
+    color: var(--color-text-light) !important;
+}
+
+.admin-app .text-cyan-700,
+.admin-app .text-cyan-800,
+.admin-app .text-cyan-900,
+.admin-app .text-sky-700,
+.admin-app .text-sky-800,
+.admin-app .text-teal-700 {
+    color: var(--color-primary-ink) !important;
+}
+
+.admin-app .text-cyan-600,
+.admin-app .text-sky-600,
+.admin-app .text-cyan-400,
+.admin-app .text-sky-400 {
+    color: var(--color-primary-ink) !important;
+}
+
+.admin-app input[type="text"],
+.admin-app input[type="number"],
+.admin-app input[type="search"],
+.admin-app input[type="url"],
+.admin-app select,
+.admin-app textarea {
+    border-color: color-mix(in srgb, var(--color-primary) 22%, var(--color-border)) !important;
+}
+
+.admin-app input[type="text"]:focus,
+.admin-app input[type="number"]:focus,
+.admin-app select:focus,
+.admin-app textarea:focus {
+    border-color: color-mix(in srgb, var(--color-primary) 58%, var(--color-border)) !important;
+}
+
+/* 特效页卡片与展开详情面板：建立“面板 -> 条目 -> 详情内嵌层”的清晰层次 */
+.theme-admin-page .admin-panel.theme-admin-panel .public-holiday-item,
+.theme-admin-page .admin-panel.theme-admin-panel .custom-anniversary-item,
+.theme-admin-page .admin-panel.theme-admin-panel .theme-anniversary-item {
+    background: linear-gradient(
+        155deg,
+        color-mix(in srgb, var(--color-primary) 7%, transparent),
+        transparent 46%
+    ), var(--color-card-bg) !important;
+    background-color: var(--color-card-bg) !important;
+    border-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-border)) !important;
+    box-shadow: 0 10px 26px -22px color-mix(in srgb, var(--color-primary) 38%, rgba(15, 23, 42, 0.2));
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.theme-admin-page .admin-panel.theme-admin-panel .public-holiday-item:hover,
+.theme-admin-page .admin-panel.theme-admin-panel .custom-anniversary-item:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 38%, var(--color-border)) !important;
+}
+
+.theme-admin-page .admin-panel.theme-admin-panel .effect-config-toggle {
+    background: var(--ui-info-bg) !important;
+    background-image: none !important;
+    color: var(--color-primary-ink) !important;
+    border-color: var(--ui-info-border) !important;
+    font-weight: 600;
+    border-radius: 0.75rem;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.theme-admin-page .admin-panel.theme-admin-panel .effect-config-toggle:hover {
+    background: color-mix(in srgb, var(--color-primary) 16%, var(--color-card-bg)) !important;
+    border-color: color-mix(in srgb, var(--color-primary) 42%, var(--color-border)) !important;
+    transform: translateY(-1px);
+}
+
+.theme-admin-page .admin-panel.theme-admin-panel .effect-config-panel {
+    background: color-mix(in srgb, var(--color-background-alt) 48%, var(--color-card-bg) 52%) !important;
+    border-color: color-mix(in srgb, var(--color-primary) 20%, var(--color-border)) !important;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+/* 详情内嵌层中的小标签、特效列表容器使用干净的卡片底色，避免继承外层大面板渐变 */
+.theme-admin-page .admin-panel.theme-admin-panel .effect-config-panel .bg-white,
+.theme-admin-page .admin-panel.theme-admin-panel .effect-preview-group .bg-white,
+.theme-admin-page .admin-panel.theme-admin-panel .theme-anniversary-item .rounded-full.bg-white {
+    background: var(--color-card-bg) !important;
+    background-image: none !important;
+    color: var(--color-text) !important;
+    border-color: color-mix(in srgb, var(--color-primary) 20%, var(--color-border)) !important;
+}
+
+/* 特效预览分组与预览卡：悬浮轻抬 + 萌系圆角，不写死色值 */
+.theme-admin-page .admin-panel.theme-admin-panel .effect-preview-btn {
+    background: var(--color-card-bg) !important;
+    background-image: none !important;
+    color: var(--color-text) !important;
+    border-radius: 1rem !important;
+}
+
+.theme-admin-page .admin-panel.theme-admin-panel .effect-preview-btn:hover {
+    background: var(--ui-info-bg) !important;
+    border-color: color-mix(in srgb, var(--color-primary) 46%, var(--color-border)) !important;
+}
+
+/* 前台可读性：激活标签、搜索高亮与次级文本 */
+body.site-shell mark.search-highlight,
+body.site-shell .search-highlight {
+    background: color-mix(in srgb, var(--color-primary) 22%, var(--color-card-bg)) !important;
+    color: var(--color-text) !important;
+    border-radius: 0.3em;
+    padding-inline: 0.12em;
+}
+
+body.site-shell .micro-detail-format {
+    background: var(--color-primary-solid) !important;
+    color: var(--color-on-primary) !important;
+}
+
+body.site-shell .related-posts-heading,
+body.site-shell .post-license-copy strong {
+    color: var(--color-text) !important;
+}
+
+/* 页面模板（关于/友链/时间轴等）无封面图回退时保证标题与徽标可读 */
+body.site-shell .anime-hero-overlay {
+    background: linear-gradient(180deg, rgba(2, 6, 23, 0.28) 0%, rgba(2, 6, 23, 0.74) 72%, rgba(2, 6, 23, 0.88) 100%);
+}
+
+body.site-shell .page-license-box {
+    background: color-mix(in srgb, var(--color-primary) 9%, var(--color-card-bg)) !important;
+    border-color: var(--ui-info-border) !important;
+}
+
+body.site-shell .page-status-banner {
+    background: var(--ui-warning-bg) !important;
+    border-color: var(--ui-warning-border) !important;
+    color: var(--color-text) !important;
+}
+
+body.site-shell .media-archive-hero {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 12%, var(--color-card-bg)), var(--color-card-bg)) !important;
+    border-color: var(--ui-info-border) !important;
+}
+
+body.site-shell .media-archive-pill-archive,
+body.site-shell .media-archive-count-chip {
+    background: color-mix(in srgb, var(--color-card-bg) 96%, transparent) !important;
+    color: var(--color-text) !important;
+}
+
+body.site-shell .comments-party__eyebrow {
+    color: var(--color-primary-ink) !important;
+}
+
+/* ===== 富文本工具栏图标与文字对比度二次收口（亮主色/暗色主题可读性专项） ===== */
+/* Toast UI 工具栏图标是深色 PNG 雪碧图，默认按钮带 1px 浅边框，暗色下会出现白框暗图标 */
+.editor-admin-page .toastui-editor-defaultUI-toolbar button,
+.editor-admin-page .toastui-editor-mode-switch button,
+.editor-admin-page .toastui-editor-md-tab-container button {
+    border-color: transparent !important;
+    background-color: transparent !important;
+    color: var(--color-text) !important;
+}
+.editor-admin-page .toastui-editor-defaultUI-toolbar button:hover,
+.editor-admin-page .toastui-editor-toolbar-icons:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 26%, transparent) !important;
+    background-color: color-mix(in srgb, var(--color-primary) 12%, transparent) !important;
+}
+.editor-admin-page .toastui-editor-defaultUI-toolbar button.active,
+.editor-admin-page .toastui-editor-toolbar-icons.active {
+    border-color: color-mix(in srgb, var(--color-primary) 32%, transparent) !important;
+    background-color: color-mix(in srgb, var(--color-primary) 16%, transparent) !important;
+}
+html.dark .editor-admin-page .toastui-editor-defaultUI-toolbar button .toastui-editor-toolbar-icons,
+html.dark .editor-admin-page .toastui-editor-defaultUI-toolbar button.toastui-editor-toolbar-icons,
+html.dark .editor-admin-page .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-icons {
+    filter: invert(0.88);
+}
+
+/* 后台：侧栏开关、设置导航与分组标签改用高对比前景变量 */
+.admin-sidebar-toggle,
+.admin-sidebar-close {
+    color: var(--color-primary-ink) !important;
+}
+.admin-settings-shell .settings-nav-link {
+    color: var(--color-text) !important;
+}
+.admin-settings-shell .settings-nav-link:hover,
+.admin-settings-shell .settings-nav-link.bg-indigo-100,
+.admin-settings-shell .settings-nav-link.text-indigo-700 {
+    background: color-mix(in srgb, var(--color-primary) 11%, var(--color-card-bg)) !important;
+    border-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border)) !important;
+    color: var(--color-primary-ink) !important;
+}
+.admin-settings-shell .text-indigo-600,
+.admin-settings-shell .text-indigo-700,
+.admin-settings-shell .text-purple-600,
+.admin-settings-shell .text-blue-600,
+.admin-settings-shell .social-preview-label {
+    color: var(--color-primary-ink) !important;
+}
+body.admin-app .bg-amber-50,
+.admin-settings-shell .bg-amber-50 {
+    background: var(--ui-warning-bg) !important;
+    background-image: none !important;
+    border-color: var(--ui-warning-border) !important;
+    color: var(--ui-warning-ink) !important;
+}
+.admin-app .bg-amber-50 .text-amber-800,
+.admin-app .bg-amber-50 .text-amber-700,
+.admin-app .text-amber-800,
+.admin-settings-shell .text-amber-800 {
+    color: var(--ui-warning-ink) !important;
+}
+
+/* 前台：警告横幅（草稿提示等）走统一警告色 token，兼顾浅色与暗色主题 */
+body.site-shell .bg-amber-50,
+body.site-shell .bg-amber-50\/90 {
+    background: var(--ui-warning-bg) !important;
+    background-image: none !important;
+    border-color: var(--ui-warning-border) !important;
+    color: var(--ui-warning-ink) !important;
+}
+body.site-shell .bg-amber-50 .text-amber-800,
+body.site-shell .text-amber-800 {
+    color: var(--ui-warning-ink) !important;
+}
+
+/* 前台：主色文字链接与行内强调统一使用 --color-primary-ink（保证在卡片底色上对比达标） */
+body.site-shell a.text-indigo-600,
+body.site-shell a.text-indigo-500,
+body.site-shell .related-posts-more,
+body.site-shell .comment-mention,
+body.site-shell .post-license-link,
+body.site-shell .anime-content a:not(.anime-cta-btn) {
+    color: var(--color-primary-ink) !important;
+}
+
+/* 提示条与信息小卡：正文用主题正文色，避免浅色主色配浅色底 */
+body.site-shell .anime-link-tip {
+    background: var(--ui-info-bg) !important;
+    border-color: var(--ui-info-border) !important;
+    color: var(--color-text) !important;
+}
+body.site-shell .anime-link-tip a {
+    color: var(--color-primary-ink) !important;
+}
+body.site-shell .anime-info-card span {
+    color: var(--color-primary-ink) !important;
+}
+
+/* 落地页主 CTA 与描边按钮：实底按钮走安全按钮 token */
+body.site-shell .anime-cta-btn,
+body.site-shell a.anime-cta-btn:not(.is-outline) {
+    background: var(--color-primary-solid) !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    color: var(--color-on-primary) !important;
+}
+body.site-shell .anime-cta-btn.is-outline,
+body.site-shell a.anime-cta-btn.is-outline {
+    background: var(--ui-info-bg) !important;
+    border-color: var(--ui-info-border) !important;
+    color: var(--color-primary-ink) !important;
+}
+
+/* 微动态操作按钮与诗词控制胶囊：软主色底配 --color-primary-ink，激活态用实底 */
+body.site-shell .micro-detail-card .micro-action-btn,
+body.site-shell .anime-page-shell .micro-action-btn {
+    color: var(--color-primary-ink) !important;
+}
+body.site-shell .micro-detail-card .micro-action-btn:hover {
+    background: color-mix(in srgb, var(--color-primary) 16%, var(--color-card-bg)) !important;
+    color: var(--color-primary-ink) !important;
+}
+body.site-shell .poetry-section .font-btn,
+body.site-shell .poetry-section .poetry-control-btn,
+body.site-shell .poetry-section .poetry-tag,
+body.site-shell a.poetry-tag {
+    background: color-mix(in srgb, var(--color-card-bg) 92%, transparent) !important;
+    border-color: color-mix(in srgb, var(--color-primary) 24%, var(--color-border)) !important;
+    color: var(--color-primary-ink) !important;
+}
+body.site-shell .poetry-section .font-btn.active,
+body.site-shell .poetry-section .poetry-control-btn.is-active {
+    background: var(--color-primary-solid) !important;
+    border-color: transparent !important;
+    color: var(--color-on-primary) !important;
+}
+body.site-shell .poetry-format-badge {
+    background: color-mix(in srgb, var(--color-primary) 12%, var(--color-card-bg)) !important;
+    background-image: none !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 26%, var(--color-border)) !important;
+    color: var(--color-primary-ink) !important;
+}
+body.site-shell a.bg-purple-100,
+body.site-shell a.bg-orange-100,
+body.site-shell .post-tag-pill.bg-purple-100 {
+    background: color-mix(in srgb, var(--color-primary) 11%, var(--color-card-bg)) !important;
+    border-color: color-mix(in srgb, var(--color-primary) 22%, var(--color-border)) !important;
+    color: var(--color-primary-ink) !important;
 }

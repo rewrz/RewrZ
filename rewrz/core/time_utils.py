@@ -1,6 +1,6 @@
 """统一时间工具：数据库统一存储无时区的 UTC 时间，展示时按站点时区转换。"""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from .config import DEFAULT_SITE_TIMEZONE, settings
@@ -28,6 +28,11 @@ def get_site_timezone() -> ZoneInfo:
 def site_now() -> datetime:
     """返回带站点时区的当前时间。"""
     return datetime.now(get_site_timezone())
+
+
+def site_today() -> date:
+    """返回站点时区下的当前日期，供按自然日匹配的节日、纪念日与定时规则使用。"""
+    return site_now().date()
 
 
 def site_now_naive() -> datetime:

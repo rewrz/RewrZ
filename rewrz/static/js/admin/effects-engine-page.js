@@ -318,7 +318,7 @@ function updatePublicHolidaySummary(item) {
     }
     if (status) {
         status.textContent = getEnabledStatusText(enabled);
-        status.className = `public-holiday-status inline-flex items-center rounded-full border px-2.5 py-1 text-xs ${enabled ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-gray-200 bg-white text-gray-500'}`;
+        status.className = `public-holiday-status inline-flex items-center rounded-full border px-2.5 py-1 text-xs ${enabled ? 'is-enabled' : ''}`;
     }
 }
 
@@ -350,7 +350,7 @@ function updateCustomAnniversarySummary(item) {
     }
     if (status) {
         status.textContent = getEnabledStatusText(enabled);
-        status.className = `custom-anniversary-status inline-flex items-center rounded-full border px-2.5 py-1 text-xs ${enabled ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-gray-200 bg-white text-gray-500'}`;
+        status.className = `custom-anniversary-status inline-flex items-center rounded-full border px-2.5 py-1 text-xs ${enabled ? 'is-enabled' : ''}`;
     }
 }
 
@@ -386,33 +386,33 @@ function buildCustomAnniversaryItemHtml(data = {}) {
     const effects = Array.isArray(data.effects) ? data.effects : [];
     const dateTypeLabel = dateType === 'lunar_fixed' ? '农历固定' : '公历固定';
     const statusClass = data.enabled === false
-        ? 'border-gray-200 bg-white text-gray-500'
-        : 'border-emerald-200 bg-emerald-50 text-emerald-700';
+        ? ''
+        : 'is-enabled';
     const effectsCount = effects.length;
 
     return `
-        <div class="anniversary-item theme-anniversary-item rounded-2xl border border-gray-200 p-5 bg-gray-50/80 custom-anniversary-item"
+        <div class="anniversary-item theme-anniversary-item rounded-2xl border p-4 sm:p-5 custom-anniversary-item"
              data-id="${id}">
             <div class="flex flex-col gap-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <h3 class="text-lg font-semibold custom-anniversary-title">${name || '新的自定义纪念日'}</h3>
-                            <span class="inline-flex items-center rounded-full border border-red-100 px-2.5 py-1 text-xs bg-red-50 text-red-700">自定义纪念日</span>
+                            <span class="anniversary-type-badge inline-flex items-center rounded-full border px-2.5 py-1 text-xs">自定义纪念日</span>
                             <span class="custom-anniversary-status inline-flex items-center rounded-full border px-2.5 py-1 text-xs ${statusClass}">${data.enabled === false ? '已停用' : '已启用'}</span>
                         </div>
                         <div class="custom-anniversary-summary text-sm text-gray-500 mt-2">日期：${month || '?'} 月 ${day || '?'} 日 · ${dateTypeLabel} · 场景：${getSceneLabel(scene)} · ${effectsCount} 个特效</div>
                     </div>
-                    <button type="button" class="effect-config-toggle inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" data-target-id="custom-anniversary-${id}">
+                    <button type="button" class="effect-config-toggle inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm" data-target-id="custom-anniversary-${id}">
                         <span class="effect-config-toggle-label">展开详情</span>
                         <i class="fas fa-chevron-down effect-config-toggle-icon text-xs"></i>
                     </button>
                 </div>
 
-                <div id="custom-anniversary-${id}" class="effect-config-panel hidden rounded-2xl border border-gray-200 bg-white p-4">
+                <div id="custom-anniversary-${id}" class="effect-config-panel hidden rounded-2xl border p-4">
                     <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] gap-5">
                         <div class="space-y-4">
-                            <div class="rounded-xl border border-red-100 bg-red-50/70 px-4 py-3 text-sm text-red-700 custom-anniversary-meta">
+                            <div class="admin-callout custom-anniversary-meta rounded-xl border px-4 py-3 text-sm">
                                 自定义纪念日默认高于公共节日；如果同一天还有其他节日命中，系统会自动合并并去重特效。
                             </div>
 
@@ -473,10 +473,10 @@ function buildCustomAnniversaryItemHtml(data = {}) {
                                 </div>
                             </div>
                             <div class="flex flex-wrap gap-2">
-                                <button type="button" class="preview-anniversary px-3 py-2 bg-blue-500 text-white rounded text-sm hover:bg-blue-600">
+                                <button type="button" class="preview-anniversary admin-btn-soft px-3 py-2 text-sm">
                                     <i class="fas fa-eye mr-1"></i>预览
                                 </button>
-                                <button type="button" class="remove-anniversary px-3 py-2 bg-red-500 text-white rounded text-sm hover:bg-red-600">
+                                <button type="button" class="remove-anniversary admin-btn-danger px-3 py-2 text-sm">
                                     <i class="fas fa-trash mr-1"></i>删除
                                 </button>
                             </div>

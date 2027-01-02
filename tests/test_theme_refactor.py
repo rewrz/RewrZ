@@ -312,3 +312,76 @@ def test_ensure_public_holiday_catalog_skips_rebuild_when_presets_complete(test_
     }
     assert repaired_by_code["winter_solstice"]["start_at"] == "2026-12-22"
     assert repaired_by_code["christmas_day"]["enabled"] is False
+
+
+def test_site_today_uses_site_timezone_across_boundaries(monkeypatch):
+    """节日日期取站点时区自然日，不受服务器所在时区影响。"""
+    from datetime import date, datetime, timezone
+    from rewrz.core import time_utils
+
+    fixed_utc = datetime(2026, 10, 1, 16, 30, tzinfo=timezone.utc)
+
+    class FakeDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            if tz is None:
+                return fixed_utc.replace(tzinfo=None)
+            return fixed_utc.astimezone(tz)
+
+    monkeypatch.setattr(time_utils, "datetime", FakeDateTime)
+
+    # UTC 16:30 时，上海已是次日 00:30，洛杉矶仍是当天上午 09:30
+    monkeypatch.setattr(time_utils.settings, "SITE_TIMEZONE", "Asia/Shanghai")
+    assert time_utils.site_today() == date(2026, 10, 2)
+
+    monkeypatch.setattr(time_utils.settings, "SITE_TIMEZONE", "America/Los_Angeles")
+    assert time_utils.site_today() == date(2026, 10, 1)
+
+    # 边界另一侧：UTC 05:30 时，上海为 10-01 13:30，洛杉矶为 09-30 22:30
+    fixed_utc = datetime(2026, 10, 1, 5, 30, tzinfo=timezone.utc)
+    monkeypatch.setattr(time_utils.settings, "SITE_TIMEZONE", "America/Los_Angeles")
+    assert time_utils.site_today() == date(2026, 9, 30)
+    monkeypatch.setattr(time_utils.settings, "SITE_TIMEZONE", "Asia/Shanghai")
+    assert time_utils.site_today() == date(2026, 10, 1)
+
+
+def test_active_effects_state_defaults_to_site_today(test_db, monkeypatch):
+    """未显式传入日期时，特效解析按站点时区的今日匹配节日。"""
+    from datetime import date
+
+    monkeypatch.setattr("rewrz.core.time_utils.settings.SITE_TIMEZONE", "Asia/Shanghai")
+
+    monkeypatch.setattr(effects_engine, "site_today", lambda: date(2026, 1, 1))
+    state = effects_engine.resolve_active_effects_state(test_db, include_matches=True)
+    names = [item["name"] for item in state.get("matched_items") or []]
+    assert any("元旦" in name for name in names)
+
+    monkeypatch.setattr(effects_engine, "site_today", lambda: date(2026, 1, 5))
+    state_other = effects_engine.resolve_active_effects_state(test_db, include_matches=True)
+    names_other = [item["name"] for item in state_other.get("matched_items") or []]
+    assert not any("元旦" in name for name in names_other)
+
+
+def test_theme_contrast_tokens_readable_for_builtin_and_custom_themes():
+    custom = {
+        "neon_dark": {
+            "variables": {
+                "--color-primary": "#f472b6",
+                "--color-card-bg": "#131122",
+                "--color-text": "#fdf4ff",
+                "--color-background": "#131122",
+            }
+        },
+        "pastel_mid": {
+            "variables": {
+                "--color-primary": "#d946ef",
+                "--color-card-bg": "#ffffff",
+                "--color-text": "#1e293b",
+                "--color-background": "#ffffff",
+            }
+        },
+    }
+    for name in list(themes_api.DEFAULT_THEMES) + ["neon_dark", "pastel_mid"]:
+        variables = themes_api.resolve_theme_variables(name, custom)
+        assert themes_api._wcag_contrast(variables["--color-primary-solid"], variables["--color-on-primary"]) >= 4.5
+        assert themes_api._wcag_contrast(variables["--color-primary-ink"], variables["--color-card-bg"]) >= 4.8

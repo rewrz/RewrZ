@@ -7,6 +7,7 @@ class CountdownBannerEffect {
         this.container = null;
         this.intervalId = null;
         this.lunarFormatter = null;
+        this.siteTimeZone = String(window.__SITE_TIMEZONE__ || 'Asia/Shanghai').trim() || 'Asia/Shanghai';
         this.lastTickSecond = null;
         this.celebrated = false;
     }
@@ -43,11 +44,22 @@ class CountdownBannerEffect {
         `;
         try {
             this.lunarFormatter = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
+                timeZone: this.siteTimeZone,
                 month: 'numeric',
                 day: 'numeric',
             });
         } catch (_) {
-            this.lunarFormatter = null;
+            // 配置的时区名非法时回退服务器默认时区，避免倒计时整体失效
+            this.siteTimeZone = 'Asia/Shanghai';
+            try {
+                this.lunarFormatter = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
+                    timeZone: this.siteTimeZone,
+                    month: 'numeric',
+                    day: 'numeric',
+                });
+            } catch (_) {
+                this.lunarFormatter = null;
+            }
         }
         document.body.appendChild(this.container);
         this.render();
@@ -73,9 +85,54 @@ class CountdownBannerEffect {
         }
     }
 
+    // 按站点时区拆分日期时间字段，避免访客或服务器本地时区影响倒计时归属日
+    getSiteParts(date) {
+        try {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: this.siteTimeZone,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hourCycle: 'h23',
+            }).formatToParts(date);
+            const values = {};
+            parts.forEach((part) => {
+                if (part.type !== 'literal') values[part.type] = Number(part.value);
+            });
+            if (values.year && values.month && values.day) return values;
+        } catch (_) {
+            // 回退到浏览器本地字段
+        }
+        return {
+            year: date.getFullYear(),
+            month: date.getMonth() + 1,
+            day: date.getDate(),
+            hour: date.getHours(),
+            minute: date.getMinutes(),
+            second: date.getSeconds(),
+        };
+    }
+
+    // 计算站点时区下指定本地时刻对应的 UTC 时间戳
+    siteLocalToTimestamp(year, month, day, hour, minute = 0, second = 0) {
+        const utcGuess = Date.UTC(year, month - 1, day, hour, minute, second);
+        let ts = utcGuess;
+        for (let i = 0; i < 3; i += 1) {
+            const p = this.getSiteParts(new Date(ts));
+            const localAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+            const offsetMs = localAsUtc - ts;
+            ts = utcGuess - offsetMs;
+        }
+        return ts;
+    }
+
     isLunarNewYearsEve(now) {
-        // 明天是农历正月初一，则今天为除夕
-        const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
+        // 明天是农历正月初一，则今天为除夕（按站点时区判断）
+        const parts = this.getSiteParts(now);
+        const tomorrow = new Date(this.siteLocalToTimestamp(parts.year, parts.month, parts.day + 1, 12, 0, 0));
         const lunar = this.getLunarDate(tomorrow);
         return Boolean(lunar && lunar.month === 1 && lunar.day === 1);
     }
@@ -105,8 +162,9 @@ class CountdownBannerEffect {
     render() {
         if (!this.container) return;
         const now = new Date();
-        const month = now.getMonth();
-        const day = now.getDate();
+        const siteParts = this.getSiteParts(now);
+        const month = siteParts.month - 1;
+        const day = siteParts.day;
 
         const showCountdown = (label, target) => {
             this.showMessage(`${label} ${this.formatRemaining(target, now)}`);
@@ -132,16 +190,16 @@ class CountdownBannerEffect {
         }
         this.celebrated = false;
 
-        // 12 月 31 日跨年夜：倒计时到次年 1 月 1 日 00:00
+        // 12 月 31 日跨年夜：倒计时到站点时区次年 1 月 1 日 00:00
         if (month === 11 && day === 31) {
-            const target = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0, 0);
+            const target = new Date(this.siteLocalToTimestamp(siteParts.year + 1, 1, 1, 0, 0, 0));
             showCountdown('跨年倒计时', target);
             return;
         }
 
-        // 农历除夕：倒计时到次日春节 00:00
+        // 农历除夕：倒计时到站点时区次日春节 00:00
         if (this.isLunarNewYearsEve(now)) {
-            const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+            const target = new Date(this.siteLocalToTimestamp(siteParts.year, siteParts.month, siteParts.day + 1, 0, 0, 0));
             showCountdown('新春倒计时', target);
             return;
         }

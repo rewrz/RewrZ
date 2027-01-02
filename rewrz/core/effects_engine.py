@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from ..crud import setting as crud_setting
 from ..schemas import SettingCreate
 from ..schemas.setting import SettingUpdate
+from .time_utils import site_today
 
 SETTING_PUBLIC_HOLIDAYS = "effects_public_holidays"
 SETTING_CUSTOM_ANNIVERSARIES = "effects_custom_anniversaries"
@@ -893,7 +894,7 @@ def resolve_active_effects_state(
     on_date: Optional[date] = None,
     include_matches: bool = False,
 ) -> Dict[str, Any]:
-    target_date = on_date or date.today()
+    target_date = on_date or site_today()
     public_catalog = ensure_public_holiday_catalog(db, target_date.year)
     custom_anniversaries = load_custom_anniversaries(db)
     manual_override = load_manual_override(db)

@@ -4,34 +4,34 @@
 {% block page_title %}<i class="fas fa-magic admin-accent-text mr-3"></i>节日特效引擎{% endblock %}
 {% block content %}
 <div class="theme-admin-page space-y-6" id="effects-admin-root">
-    <div class="admin-panel theme-admin-panel bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-lg p-6">
-            <h2 class="text-lg font-semibold text-emerald-800 mb-3">
+    <div class="admin-panel theme-admin-panel rounded-2xl p-5 sm:p-6">
+            <h2 class="text-lg font-semibold mb-3">
                 <i class="fas fa-magic mr-2"></i>
                 节日特效引擎边界
             </h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-            <div class="bg-white rounded-lg p-4 border-l-4 border-red-500">
-                <div class="font-medium text-red-700 mb-1">公共节日是预设实例</div>
+            <div class="theme-anniversary-item bg-white rounded-xl p-4 border-l-4">
+                <div class="font-medium mb-1">公共节日是预设实例</div>
                 <div class="text-gray-600">系统按年度生成公共节日清单，后台只负责调整、启停、重置与换年重建。</div>
             </div>
-            <div class="bg-white rounded-lg p-4 border-l-4 border-green-500">
-                <div class="font-medium text-green-700 mb-1">自定义纪念日优先于公共节日</div>
+            <div class="theme-anniversary-item bg-white rounded-xl p-4 border-l-4">
+                <div class="font-medium mb-1">自定义纪念日优先于公共节日</div>
                 <div class="text-gray-600">命中同一天多个节日时，自定义纪念日主导场景，所有命中特效会先合并、去重，再叠加执行。</div>
             </div>
-            <div class="bg-white rounded-lg p-4 border-l-4 border-cyan-500">
-                <div class="font-medium text-cyan-700 mb-1">主题与特效彻底拆域</div>
+            <div class="theme-anniversary-item bg-white rounded-xl p-4 border-l-4">
+                <div class="font-medium mb-1">主题与特效彻底拆域</div>
                 <div class="text-gray-600">节日特效只控制效果层，不改写全站主题变量，也不覆盖用户主题偏好。</div>
             </div>
         </div>
     </div>
 
     <div class="admin-panel theme-admin-panel bg-white shadow-sm rounded-lg">
-        <div class="px-6 py-4 border-b border-gray-200 bg-green-50">
-            <h2 class="text-xl font-semibold text-green-800">
+        <div class="theme-admin-panel-header border-b border-gray-200 px-5 sm:px-6 py-4">
+            <h2 class="text-xl font-semibold">
                 <i class="fas fa-tachometer-alt mr-2"></i>
                 运行与调度
             </h2>
-            <p class="text-green-600 text-sm mt-1">查看当前命中的节日特效状态，并控制自动调度与公共节日换年重建。</p>
+            <p class="text-sm mt-1">查看当前命中的节日特效状态，并控制自动调度与公共节日换年重建。</p>
         </div>
         <div class="p-6 space-y-6">
             <form id="effects-form" hx-post="{{ request.state.admin_path }}/effects/update" hx-trigger="change" hx-swap="none">
@@ -99,38 +99,38 @@
                                    min="2026" max="2100" value="{{ public_holiday_catalog_year }}">
                         </label>
                         <button type="button" id="rebuild-public-holidays"
-                                class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 self-end">
+                                class="admin-btn-soft px-4 py-2 self-end">
                             <i class="fas fa-sync mr-2"></i>重建公共节日清单
                         </button>
                     </div>
 
-                    <p class="text-xs text-gray-500 mt-3">系统会按预设规则重新生成该年的 27 个公共节日实例，不影响自定义纪念日。</p>
+                    <p class="text-xs text-gray-500 mt-3">系统会按预设规则重新生成该年的 28 个公共节日实例，不影响自定义纪念日。</p>
                 </div>
             </div>
         </div>
     </div>
 
     <div class="admin-panel theme-admin-panel bg-white shadow-sm rounded-lg">
-        <div class="px-6 py-4 border-b border-gray-200 bg-blue-50">
-            <h2 class="text-xl font-semibold text-blue-800">
+        <div class="theme-admin-panel-header border-b border-gray-200 px-5 sm:px-6 py-4">
+            <h2 class="text-xl font-semibold">
                 <i class="fas fa-calendar-alt mr-2"></i>
                 公共节日预设
             </h2>
-            <p class="text-blue-600 text-sm mt-1">公共节日由系统预设生成，默认只显示摘要，点击后再展开调整启用状态、场景和特效组合。</p>
+            <p class="text-sm mt-1">公共节日由系统预设生成，默认只显示摘要，点击后再展开调整启用状态、场景和特效组合。</p>
         </div>
 
         <div class="p-6">
-            <div class="flex items-center justify-between gap-3 mb-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <div class="text-sm text-gray-500">共 {{ settings.public_holidays|length }} 条公共节日实例</div>
                 <button type="button" id="save-public-holidays"
-                        class="px-5 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+                        class="admin-btn-primary px-5 py-2">
                     <i class="fas fa-save mr-2"></i>保存公共节日配置
                 </button>
             </div>
 
             <div id="public-holidays-container" class="space-y-4">
                 {% for holiday in settings.public_holidays %}
-                <div class="theme-anniversary-item rounded-2xl border border-gray-200 p-5 bg-gray-50/80 public-holiday-item"
+                <div class="theme-anniversary-item rounded-2xl border p-4 sm:p-5 public-holiday-item"
                      data-code="{{ holiday.code }}"
                      data-start-at="{{ holiday.start_at }}"
                      data-calendar-type-label="{{ holiday.calendar_type_label }}">
@@ -139,10 +139,10 @@
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <h3 class="text-lg font-semibold public-holiday-title">{{ holiday.name }}</h3>
-                                    <span class="inline-flex items-center rounded-full border border-gray-200 px-2.5 py-1 text-xs bg-white">
+                                    <span class="admin-soft-badge inline-flex items-center rounded-full border px-2.5 py-1 text-xs">
                                         系统预设
                                     </span>
-                                    <span class="public-holiday-status inline-flex items-center rounded-full border px-2.5 py-1 text-xs {{ 'border-emerald-200 bg-emerald-50 text-emerald-700' if holiday.enabled else 'border-gray-200 bg-white text-gray-500' }}">
+                                    <span class="public-holiday-status inline-flex items-center rounded-full border px-2.5 py-1 text-xs {{ 'is-enabled' if holiday.enabled else '' }}">
                                         {{ '已启用' if holiday.enabled else '已停用' }}
                                     </span>
                                 </div>
@@ -151,14 +151,14 @@
                                 </div>
                             </div>
                             <button type="button"
-                                    class="effect-config-toggle inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm"
+                                    class="effect-config-toggle inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm"
                                     data-target-id="public-holiday-{{ holiday.code }}">
                                 <span class="effect-config-toggle-label">展开详情</span>
                                 <i class="fas fa-chevron-down effect-config-toggle-icon text-xs"></i>
                             </button>
                         </div>
 
-                        <div id="public-holiday-{{ holiday.code }}" class="effect-config-panel hidden rounded-2xl border border-gray-200 bg-white p-4">
+                        <div id="public-holiday-{{ holiday.code }}" class="effect-config-panel hidden rounded-2xl border p-4">
                             <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.15fr)_minmax(280px,0.85fr)] gap-5">
                                 <div class="space-y-4">
                                     <div class="rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm text-blue-700">
@@ -218,29 +218,29 @@
     </div>
 
     <div class="admin-panel theme-admin-panel bg-white shadow-sm rounded-lg">
-        <div class="px-6 py-4 border-b border-gray-200 bg-red-50">
-            <h2 class="text-xl font-semibold text-red-800">
+        <div class="theme-admin-panel-header border-b border-gray-200 px-5 sm:px-6 py-4">
+            <h2 class="text-xl font-semibold">
                 <i class="fas fa-heart mr-2"></i>
                 自定义纪念日
             </h2>
-            <p class="text-red-600 text-sm mt-1">自定义纪念日默认高于公共节日，用于生日、站庆、个人纪念日等手动规则，默认只显示摘要。</p>
+            <p class="text-sm mt-1">自定义纪念日默认高于公共节日，用于生日、站庆、个人纪念日等手动规则，默认只显示摘要。</p>
         </div>
 
         <div class="p-6">
             <div id="custom-anniversaries-container" class="space-y-4 mb-6">
                 {% if settings.custom_anniversaries %}
                     {% for anniversary in settings.custom_anniversaries %}
-                    <div class="anniversary-item theme-anniversary-item rounded-2xl border border-gray-200 p-5 bg-gray-50/80 custom-anniversary-item"
+                    <div class="anniversary-item theme-anniversary-item rounded-2xl border p-4 sm:p-5 custom-anniversary-item"
                          data-id="{{ anniversary.id }}">
                         <div class="flex flex-col gap-4">
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <h3 class="text-lg font-semibold custom-anniversary-title">{{ anniversary.name }}</h3>
-                                        <span class="inline-flex items-center rounded-full border border-red-100 px-2.5 py-1 text-xs bg-red-50 text-red-700">
+                                        <span class="anniversary-type-badge inline-flex items-center rounded-full border px-2.5 py-1 text-xs">
                                             自定义纪念日
                                         </span>
-                                        <span class="custom-anniversary-status inline-flex items-center rounded-full border px-2.5 py-1 text-xs {{ 'border-emerald-200 bg-emerald-50 text-emerald-700' if anniversary.enabled else 'border-gray-200 bg-white text-gray-500' }}">
+                                        <span class="custom-anniversary-status inline-flex items-center rounded-full border px-2.5 py-1 text-xs {{ 'is-enabled' if anniversary.enabled else '' }}">
                                             {{ '已启用' if anniversary.enabled else '已停用' }}
                                         </span>
                                     </div>
@@ -249,17 +249,17 @@
                                     </div>
                                 </div>
                                 <button type="button"
-                                        class="effect-config-toggle inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm"
+                                        class="effect-config-toggle inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm"
                                         data-target-id="custom-anniversary-{{ anniversary.id }}">
                                     <span class="effect-config-toggle-label">展开详情</span>
                                     <i class="fas fa-chevron-down effect-config-toggle-icon text-xs"></i>
                                 </button>
                             </div>
 
-                            <div id="custom-anniversary-{{ anniversary.id }}" class="effect-config-panel hidden rounded-2xl border border-gray-200 bg-white p-4">
+                            <div id="custom-anniversary-{{ anniversary.id }}" class="effect-config-panel hidden rounded-2xl border p-4">
                                 <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] gap-5">
                                     <div class="space-y-4">
-                                        <div class="rounded-xl border border-red-100 bg-red-50/70 px-4 py-3 text-sm text-red-700 custom-anniversary-meta">
+                                        <div class="admin-callout custom-anniversary-meta rounded-xl border px-4 py-3 text-sm">
                                             自定义纪念日默认高于公共节日；如果同一天还有其他节日命中，系统会自动合并并去重特效。
                                         </div>
 
@@ -336,10 +336,10 @@
                                             </div>
                                         </div>
                                         <div class="flex flex-wrap gap-2">
-                                            <button type="button" class="preview-anniversary px-3 py-2 bg-blue-500 text-white rounded text-sm hover:bg-blue-600">
+                                            <button type="button" class="preview-anniversary admin-btn-soft px-3 py-2 text-sm">
                                                 <i class="fas fa-eye mr-1"></i>预览
                                             </button>
-                                            <button type="button" class="remove-anniversary px-3 py-2 bg-red-500 text-white rounded text-sm hover:bg-red-600">
+                                            <button type="button" class="remove-anniversary admin-btn-danger px-3 py-2 text-sm">
                                                 <i class="fas fa-trash mr-1"></i>删除
                                             </button>
                                         </div>
@@ -360,16 +360,16 @@
 
             <div class="flex flex-col gap-3 pt-4 border-t border-gray-200 sm:flex-row sm:items-center sm:justify-between">
                 <button type="button" id="add-anniversary"
-                        class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">
+                        class="admin-btn-primary px-4 py-2">
                     <i class="fas fa-plus mr-2"></i>添加自定义纪念日
                 </button>
                 <div class="flex flex-wrap items-center gap-3 sm:justify-end">
                     <button type="button" id="preview-all-anniversaries"
-                            class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+                            class="admin-btn-soft px-4 py-2">
                         <i class="fas fa-eye mr-2"></i>预览全部自定义特效
                     </button>
                     <button type="button" id="save-anniversaries"
-                            class="px-6 py-2 bg-red-600 text-white rounded hover:bg-red-700">
+                            class="admin-btn-primary px-6 py-2">
                         <i class="fas fa-save mr-2"></i>保存自定义纪念日
                     </button>
                 </div>

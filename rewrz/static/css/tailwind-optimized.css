@@ -56,27 +56,8 @@
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* 暗色主题 */
-.dark {
-  --color-primary: #818cf8;
-  --color-primary-light: #a5b4fc;
-  --color-primary-dark: #6366f1;
-  
-  --color-background: #0f172a;
-  --color-background-alt: #1e293b;
-  --color-surface: rgba(30, 41, 59, 0.8);
-  --color-surface-elevated: rgba(30, 41, 59, 0.95);
-  
-  --color-text: #f1f5f9;
-  --color-text-light: #cbd5e1;
-  --color-text-muted: #94a3b8;
-  
-  --color-border: #334155;
-  --color-border-light: #475569;
-  
-  --color-card-bg: #1e293b;
-  --color-card-shadow: rgba(0, 0, 0, 0.3);
-}
+/* 暗色变量不在此处硬编码：动态主题由服务端 :root 内联变量统一下发。
+   历史实现把 dark 色值写在 .dark 上，一旦 body 带 dark 类就会覆盖 galaxy / 自定义深色主题。 */
 
 /* ===== 基础样式重置和优化 ===== */
 * {

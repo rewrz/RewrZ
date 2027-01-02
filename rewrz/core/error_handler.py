@@ -36,6 +36,51 @@ TEMPLATES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__f
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 templates.env.globals["static_asset"] = static_asset
 
+def _ensure_error_theme_state(request: Request, allow_db: bool = True) -> bool:
+    """确保错误页拥有当前生效主题的 CSS 变量与明暗标记；正常页面已写入时直接复用。"""
+    from ..api import themes as themes_api
+
+    existing = getattr(request.state, "theme_variables", None)
+    if isinstance(existing, dict) and existing and hasattr(request.state, "theme_is_dark"):
+        return bool(request.state.theme_is_dark)
+
+    if allow_db:
+        db = getattr(request.state, "db", None)
+        close_db = False
+        if db is None:
+            try:
+                db = next(get_db())
+                close_db = True
+            except Exception:
+                db = None
+        if db is not None:
+            try:
+                resolved = themes_api.resolve_active_theme(db, request=request)
+                request.state.theme_variables = resolved.get("variables") or {}
+                request.state.theme_is_dark = bool(resolved.get("is_dark"))
+                request.state.current_theme = resolved.get("theme_id")
+                if close_db and hasattr(db, "close"):
+                    db.close()
+                return bool(request.state.theme_is_dark)
+            except Exception:
+                pass
+            finally:
+                if close_db and hasattr(db, "close"):
+                    try:
+                        db.close()
+                    except Exception:
+                        pass
+
+    # 纯字典兜底（不查库，供 503 连接池耗尽或库不可用时使用）
+    cookie_theme = str((request.cookies or {}).get(themes_api.GUEST_THEME_COOKIE) or "").strip()
+    theme_name = cookie_theme if cookie_theme in themes_api.DEFAULT_THEMES else "light"
+    variables = themes_api.resolve_theme_variables(theme_name, {})
+    is_dark = themes_api.is_dark_theme_variables(variables)
+    request.state.theme_variables = variables
+    request.state.theme_is_dark = is_dark
+    return is_dark
+
+
 DEFAULT_ERROR_HANDLING_CONFIG = {
     "enable_custom_error_pages": False,
     "error_page_template": "default",
@@ -335,6 +380,7 @@ async def _handle_html_response(request: Request, exc: Exception):
     # 启用自定义错误页面时，统一使用可配置模板
     if error_config.get("enable_custom_error_pages", False):
         template_variant = error_config.get("error_page_template", "default")
+        headers = {**(headers or {}), "Vary": "Cookie"}
         return templates.TemplateResponse(
             request,
             "errors/error.html",
@@ -346,6 +392,7 @@ async def _handle_html_response(request: Request, exc: Exception):
                 "error_code": error_code,
                 "error_page_template": template_variant,
                 "site_title": getattr(request.state, "site_title", "RewrZ"),
+                "theme_is_dark": _ensure_error_theme_state(request),
             },
             status_code=status_code,
             headers=headers,
@@ -369,6 +416,10 @@ async def _handle_html_response(request: Request, exc: Exception):
             )
     
     try:
+        headers = {**(headers or {}), "Vary": "Cookie"}
+        theme_is_dark = (getattr(request.state, "theme_is_dark", None)
+                         if isinstance(getattr(request.state, "theme_variables", None), dict) and request.state.theme_variables
+                         else _ensure_error_theme_state(request))
         return templates.TemplateResponse(
             request,
             template_name,
@@ -379,6 +430,7 @@ async def _handle_html_response(request: Request, exc: Exception):
                 "error_message": error_message,
                 "error_code": error_code,
                 "site_title": getattr(request.state, "site_title", "RewrZ"),
+                "theme_is_dark": bool(theme_is_dark),
             },
             status_code=status_code,
             headers=headers,
@@ -577,6 +629,7 @@ def build_database_unavailable_response(request: Request):
             "error_code": "DATABASE_POOL_TIMEOUT",
             "error_page_template": "default",
             "site_title": getattr(request.state, "site_title", "RewrZ"),
+            "theme_is_dark": _ensure_error_theme_state(request, allow_db=False),
             "request_id": get_request_id(request),
         },
         status_code=503,

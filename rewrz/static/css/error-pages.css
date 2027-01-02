@@ -13,7 +13,7 @@
     color-mix(in srgb, var(--color-primary, #6366f1) 18%, var(--color-background, #eff6ff)) 45%,
     var(--color-background, #eff6ff) 100%
   );
-  --error-card-bg: color-mix(in srgb, var(--color-card-bg, #ffffff) 90%, transparent);
+  --error-card-bg: color-mix(in srgb, var(--color-card-bg, #ffffff) 97%, transparent);
   --error-card-border: var(--color-border, rgba(148, 163, 184, 0.28));
   --error-text: var(--color-text, #0f172a);
   --error-muted: var(--color-text-light, #475569);
@@ -63,8 +63,8 @@ body {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at top right, rgba(99, 102, 241, 0.18), transparent 30%),
-    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.16), transparent 28%);
+    radial-gradient(circle at top right, color-mix(in srgb, var(--color-primary, #6366f1) 18%, transparent), transparent 34%),
+    radial-gradient(circle at bottom left, color-mix(in srgb, var(--color-secondary, #0ea5e9) 14%, transparent), color-mix(in srgb, var(--color-primary, #6366f1) 10%, transparent) 60%, transparent 76%);
   pointer-events: none;
 }
 
@@ -95,8 +95,8 @@ body {
   justify-content: center;
   margin: 1.2rem 0 0.9rem;
   font-size: 2rem;
-  color: #fff;
-  background: linear-gradient(135deg, var(--error-primary), #7c3aed);
+  color: var(--color-on-primary, #ffffff);
+  background: linear-gradient(135deg, var(--color-primary-solid, var(--color-primary, #6366f1)), var(--color-primary, #6366f1));
   box-shadow: 0 16px 36px -20px rgba(79, 70, 229, 0.8);
 }
 
@@ -165,24 +165,25 @@ body {
 }
 
 .error-action.primary {
-  background: var(--error-primary);
-  color: #fff;
+  background: var(--color-primary-solid, var(--color-primary, #4f46e5));
+  color: var(--color-on-primary, #ffffff);
   box-shadow: 0 14px 30px -18px rgba(79, 70, 229, 0.8);
 }
 
 .error-action.primary:hover {
-  background: var(--error-primary-hover);
+  background: var(--color-primary-solid, var(--color-primary-hover, #4338ca));
+  filter: brightness(1.05);
 }
 
 .error-action.secondary {
   background: var(--color-card-bg, #ffffff);
-  color: var(--error-secondary);
-  border-color: color-mix(in srgb, var(--error-secondary) 24%, var(--color-border, transparent));
+  color: var(--color-primary-ink, var(--color-text, #0f172a));
+  border-color: color-mix(in srgb, var(--color-primary, #6366f1) 30%, var(--color-border, transparent));
 }
 
 .error-action.secondary:hover {
-  background: var(--color-background-alt, #f8fafc);
-  color: var(--error-secondary-hover);
+  background: color-mix(in srgb, var(--color-primary, #6366f1) 10%, var(--color-card-bg, #ffffff));
+  color: var(--color-primary-ink, var(--color-text, #0f172a));
 }
 
 .error-note {

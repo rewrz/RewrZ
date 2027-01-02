@@ -11,7 +11,6 @@ import json
 import os
 import re
 import logging
-from datetime import datetime, date
 from typing import Dict, Any, Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -21,6 +20,7 @@ from ..core.database import get_db, db_manager
 from ..core import effects_engine
 from ..core.security import ensure_admin_user, get_current_user, require_admin_user, verify_csrf_token
 from ..core.template_filters import get_templates
+from ..core.time_utils import site_now, site_today
 from ..crud import setting as crud_setting
 from ..crud import user as crud_user
 from ..schemas import Setting, SettingCreate, SettingUpdate, User
@@ -664,15 +664,110 @@ def is_dark_theme_variables(variables: Any) -> bool:
     return False
 
 
+def _parse_hex_rgb(color_value: Any) -> Optional[tuple]:
+    """把 #rgb / #rrggbb 解析为 0-255 RGB 元组，其他格式返回 None。"""
+    raw = str(color_value or "").strip().lstrip("#")
+    if len(raw) == 3 and all(c in "0123456789abcdefABCDEF" for c in raw):
+        raw = "".join(c * 2 for c in raw)
+    if len(raw) != 6 or any(c not in "0123456789abcdefABCDEF" for c in raw):
+        return None
+    return (int(raw[0:2], 16), int(raw[2:4], 16), int(raw[4:6], 16))
+
+
+def _wcag_luminance(rgb: tuple) -> float:
+    """按 WCAG 2.x 标准计算 sRGB 相对亮度（含 gamma 线性化）。"""
+    linear = []
+    for channel in rgb:
+        c = channel / 255.0
+        linear.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _wcag_contrast(hex_a: str, hex_b: str) -> float:
+    """计算两个十六进制颜色的 WCAG 对比度。"""
+    rgb_a, rgb_b = _parse_hex_rgb(hex_a), _parse_hex_rgb(hex_b)
+    if rgb_a is None or rgb_b is None:
+        return 1.0
+    la, lb = _wcag_luminance(rgb_a), _wcag_luminance(rgb_b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def _mix_hex(color_a: str, color_b: str, weight_a: float) -> str:
+    """在 sRGB 空间按 weight_a 比例混合两个十六进制颜色并返回 #rrggbb。"""
+    rgb_a, rgb_b = _parse_hex_rgb(color_a), _parse_hex_rgb(color_b)
+    if rgb_a is None or rgb_b is None:
+        return color_a
+    w = max(0.0, min(1.0, weight_a))
+    mixed = tuple(round(rgb_a[i] * w + rgb_b[i] * (1.0 - w)) for i in range(3))
+    return "#{:02x}{:02x}{:02x}".format(*mixed)
+
+
+def build_theme_contrast_tokens(variables: Any) -> Dict[str, str]:
+    """派生主色实底、实底前景色与主色文字色，保证按钮/徽标在浅主色与深主色下都可读。"""
+    if not isinstance(variables, dict):
+        return {}
+    primary = variables.get("--color-primary")
+    card_bg = variables.get("--color-card-bg")
+    text_color = variables.get("--color-text")
+    if _parse_hex_rgb(primary) is None or _parse_hex_rgb(card_bg) is None:
+        return {}
+    if _parse_hex_rgb(text_color) is None:
+        text_color = "#f1f5f9" if is_dark_theme_variables(variables) else "#0f172a"
+
+    on_light = "#ffffff"
+    on_dark = "#1a1626"
+    if _wcag_contrast(primary, on_light) >= 4.6:
+        solid, on_solid = primary, on_light
+    elif _wcag_contrast(primary, on_dark) >= 4.6:
+        solid, on_solid = primary, on_dark
+    else:
+        # 卡在中间亮度区间的颜色（如亮粉）：优先尝试微调成对比 ≥4.7 的深底白字，否则提亮配深字
+        dark_candidate, dark_step = primary, 99.0
+        light_candidate, light_step = primary, 99.0
+        for i in range(1, 41):
+            step = i * 0.025
+            cand = _mix_hex("#000000", primary, step)
+            if _wcag_contrast(cand, on_light) >= 4.7:
+                dark_candidate, dark_step = cand, step
+                break
+        for i in range(1, 41):
+            step = i * 0.025
+            cand = _mix_hex("#ffffff", primary, step)
+            if _wcag_contrast(cand, on_dark) >= 4.9:
+                light_candidate, light_step = cand, step
+                break
+        if dark_step <= light_step + 0.12:
+            solid, on_solid = dark_candidate, on_light
+        else:
+            solid, on_solid = light_candidate, on_dark
+
+    # 主色文字色：向正文色混合，确保在卡片底色上 ≥5.8，叠加 12%~20% 主色浅底后仍 ≥4.5
+    ink = primary
+    for i in range(1, 41):
+        ink = _mix_hex(text_color, primary, i * 0.025)
+        if _wcag_contrast(ink, card_bg) >= 5.8:
+            break
+
+    return {
+        "--color-primary-solid": solid,
+        "--color-on-primary": on_solid,
+        "--color-primary-ink": ink,
+    }
+
+
 def resolve_theme_variables(theme_name: str, custom_themes: Dict[str, Any]) -> Dict[str, Any]:
+    raw_variables: Dict[str, Any] = {}
     if theme_name in DEFAULT_THEMES:
-        return dict(DEFAULT_THEMES[theme_name]["variables"])
-    if theme_name in custom_themes and isinstance(custom_themes[theme_name], dict):
+        raw_variables = dict(DEFAULT_THEMES[theme_name]["variables"])
+    elif theme_name in custom_themes and isinstance(custom_themes[theme_name], dict):
         variables = custom_themes[theme_name].get("variables")
         if isinstance(variables, dict):
             # 读取时同样过滤，兼容历史数据中可能残留的非法变量
-            return sanitize_theme_variables(variables)
-    return dict(DEFAULT_THEMES["light"]["variables"])
+            raw_variables = sanitize_theme_variables(variables)
+    if not raw_variables:
+        raw_variables = dict(DEFAULT_THEMES["light"]["variables"])
+    # 显式配置的派生变量优先，未配置时按主色/底色自动计算
+    return {**build_theme_contrast_tokens(raw_variables), **raw_variables}
 
 
 def get_site_default_theme(db: Session, custom_themes: Dict[str, Any]) -> str:
@@ -788,7 +883,7 @@ def run_daily_effects_refresh_task() -> None:
         return
 
     try:
-        current_year = date.today().year
+        current_year = site_today().year
         effects_engine.ensure_public_holiday_catalog(session, current_year)
         resolved_effects = resolve_active_effects(session)
         logger.info(
@@ -814,7 +909,7 @@ def run_public_holiday_rollover_task() -> None:
         return
 
     try:
-        next_year = date.today().year + 1
+        next_year = site_today().year + 1
         effects_engine.rebuild_public_holiday_catalog(session, next_year)
         logger.info("公共节日换年任务完成：已重建 %s 年公共节日清单", next_year)
     finally:
@@ -870,7 +965,7 @@ def _get_effects_page_context(request: Request, current_user: User, db: Session)
     effects_schedule_enabled = bool(_extract_setting_value(effects_schedule_setting, False))
     background_settings = background_setting.value.get("value") if background_setting else {"type": "none", "custom_url": None}
     custom_anniversaries = effects_engine.load_custom_anniversaries(db)
-    public_catalog = effects_engine.ensure_public_holiday_catalog(db, date.today().year)
+    public_catalog = effects_engine.ensure_public_holiday_catalog(db, site_today().year)
     schedule_rules = effects_engine.load_schedule_rules(db)
     current_resolved_effects = effects_engine.resolve_active_effects_state(db, include_matches=True)
     public_holidays_display = _build_public_holiday_display_items(public_catalog.get("items", []))
@@ -1043,7 +1138,7 @@ async def save_public_holiday_settings(
     ensure_admin_user(current_user)
 
     data = await request.json()
-    target_year = int(data.get("year") or date.today().year)
+    target_year = int(data.get("year") or site_today().year)
     holidays = data.get("holidays", [])
     catalog = effects_engine.normalize_public_holiday_payloads(target_year, holidays)
     effects_engine.save_public_holiday_catalog(db, catalog)
@@ -1065,7 +1160,7 @@ async def rebuild_public_holiday_settings(
     ensure_admin_user(current_user)
 
     data = await request.json()
-    target_year = int(data.get("year") or date.today().year)
+    target_year = int(data.get("year") or site_today().year)
     catalog = effects_engine.rebuild_public_holiday_catalog(db, target_year)
     return JSONResponse({
         "success": True,
@@ -1128,7 +1223,7 @@ def create_custom_theme(
     custom_themes[normalized_theme_name] = {
         "name": str(theme_config.get("name", normalized_theme_name))[:64],
         "variables": sanitize_theme_variables(theme_config.get("variables", {})),
-        "created_at": datetime.now().isoformat()
+        "created_at": site_now().isoformat()
     }
     
     # 保存到数据库
@@ -1306,5 +1401,5 @@ def sync_theme_settings(request: Request, db: Session = Depends(get_db)):
         "homepage_mode": homepage_mode,
         "background": resolved_theme["background"],
         "glass_intensity": resolved_theme["glass_intensity"],
-        "timestamp": datetime.now().isoformat()
+        "timestamp": site_now().isoformat()
     }, headers={"Cache-Control": "no-cache, must-revalidate"})
